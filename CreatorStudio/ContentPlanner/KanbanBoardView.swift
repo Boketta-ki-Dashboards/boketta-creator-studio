@@ -111,6 +111,7 @@ struct KanbanColumn: View {
     var height: CGFloat
     @Environment(\.modelContext) private var context
     @Environment(AppServices.self) private var services
+    @Environment(AppRouter.self) private var router
     @State private var isTargeted = false
 
     var body: some View {
@@ -123,6 +124,8 @@ struct KanbanColumn: View {
                 Button {
                     let post = ContentService.createPost(title: "Neuer Beitrag", account: nil, in: context)
                     post.status = status
+                    try? context.save()
+                    router.sheet = .postEditor(post.id)
                 } label: {
                     Image(systemName: "plus")
                 }

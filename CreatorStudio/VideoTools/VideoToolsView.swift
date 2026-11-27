@@ -65,6 +65,7 @@ struct VideoToolsView: View {
     @Environment(MediaProcessingCenter.self) private var processing
     @Environment(AppRouter.self) private var router
     @Query(sort: \MediaAsset.importedAt, order: .reverse) private var assets: [MediaAsset]
+    @Query private var settingsList: [AppSettings]
     @State private var assetID: UUID?
     @State private var tool: VideoTool?
     @State private var result: MediaProcessingCenter.OperationResult?
@@ -135,7 +136,7 @@ struct VideoToolsView: View {
 
     private func toolGrid(for asset: MediaAsset) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
-            ForEach(VideoTool.allCases.filter { asset.kind == .video || $0 == .volume || $0 == .trim || $0 == .convert }) { item in
+            ForEach(orderedTools.filter { asset.kind == .video || $0 == .volume || $0 == .trim || $0 == .convert }) { item in
                 Button {
                     tool = item
                     result = nil
@@ -143,7 +144,13 @@ struct VideoToolsView: View {
                     Haptics.selection()
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: item.symbol).font(.title3).foregroundStyle(tool == item ? Theme.onPrimary : Theme.mint)
+                        HStack {
+                            Image(systemName: item.symbol).font(.title3).foregroundStyle(tool == item ? Theme.onPrimary : Theme.mint)
+                            Spacer()
+                            if favoriteTools.contains(item.rawValue) {
+                                Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow).accessibilityLabel("Bevorzugt")
+                            }
+                        }
                         Text(item.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                         Text(item.subtitle).font(.caption2).multilineTextAlignment(.leading).opacity(0.8)
                     }
@@ -155,8 +162,31 @@ struct VideoToolsView: View {
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.glassBorder))
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    Button(favoriteTools.contains(item.rawValue) ? "Nicht mehr bevorzugen" : "Als bevorzugtes Tool", systemImage: "star") {
+                        toggleFavorite(item)
+                    }
+                }
             }
         }
+    }
+
+    private var favoriteTools: [String] { settingsList.first?.favoriteToolsRaw ?? [] }
+
+    /// Preferred tools (long-press → „Als bevorzugtes Tool“) are shown first.
+    private var orderedTools: [VideoTool] {
+        let favorites = favoriteTools
+        return VideoTool.allCases.filter { favorites.contains($0.rawValue) } + VideoTool.allCases.filter { !favorites.contains($0.rawValue) }
+    }
+
+    private func toggleFavorite(_ tool: VideoTool) {
+        guard let settings = settingsList.first else { return }
+        if settings.favoriteToolsRaw.contains(tool.rawValue) {
+            settings.favoriteToolsRaw.removeAll { $0 == tool.rawValue }
+        } else {
+            settings.favoriteToolsRaw.append(tool.rawValue)
+        }
+        Haptics.selection()
     }
 
     @ViewBuilder

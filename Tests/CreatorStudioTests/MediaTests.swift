@@ -9,6 +9,8 @@ import CreatorStudioCore
 @MainActor
 final class MediaTests: XCTestCase {
     var root: URL!
+    /// ModelContext only references its container weakly – keep it alive for the whole test.
+    var container: ModelContainer?
 
     override func setUp() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("media-test-\(UUID().uuidString)", isDirectory: true)
@@ -16,6 +18,7 @@ final class MediaTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        container = nil
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -47,7 +50,10 @@ final class MediaTests: XCTestCase {
         writer.startSession(atSourceTime: .zero)
         let fps = 30
         for frame in 0..<(seconds * fps) {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            while !input.isReadyForMoreMediaData {
+                guard writer.status == .writing else { XCTFail("writer failed: \(String(describing: writer.error))"); return url }
+                try await Task.sleep(for: .milliseconds(5))
+            }
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
             let pixel = try XCTUnwrap(buffer)
@@ -65,6 +71,7 @@ final class MediaTests: XCTestCase {
 
     func makeServices() throws -> (ModelContainer, ModelContext, MediaStore) {
         let container = try PersistenceController.makeContainer(inMemory: true)
+        self.container = container
         let store = MediaStore(root: root.appendingPathComponent("Library", isDirectory: true))
         return (container, container.mainContext, store)
     }

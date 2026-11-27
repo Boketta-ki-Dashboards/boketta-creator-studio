@@ -159,16 +159,36 @@ enum VideoEngine {
 
         let duration = max(info.duration, 0.01)
         let cancelFlag = CancelFlag()
+        let videoPump = PumpState()
+        let audioPump: PumpState? = audioOutput == nil ? nil : PumpState()
         try await withTaskCancellationHandler {
             try await withThrowingTaskGroup(of: Void.self) { group in
                 group.addTask {
-                    try await pump(output: videoOutput, input: videoInput, queue: DispatchQueue(label: "transcode.video"), cancel: cancelFlag) { time in
+                    try await pump(output: videoOutput, input: videoInput, queue: DispatchQueue(label: "transcode.video"),
+                                   cancel: cancelFlag, state: videoPump) { time in
                         progress(min(0.99, time.seconds / duration))
                     }
                 }
-                if let audioOutput, let audioInput {
+                if let audioOutput, let audioInput, let audioPump {
                     group.addTask {
-                        try await pump(output: audioOutput, input: audioInput, queue: DispatchQueue(label: "transcode.audio"), cancel: cancelFlag, onSample: nil)
+                        try await pump(output: audioOutput, input: audioInput, queue: DispatchQueue(label: "transcode.audio"),
+                                       cancel: cancelFlag, state: audioPump, onSample: nil)
+                    }
+                }
+                // Watchdog: AVFoundation may stop calling the data callback when the writer or reader fails;
+                // finish the pumps instead of waiting forever.
+                let box = WriterBox(writer: writer, reader: reader)
+                group.addTask {
+                    while !videoPump.isFinished || !(audioPump?.isFinished ?? true) {
+                        try? await Task.sleep(for: .milliseconds(250))
+                        if box.writer.status == .failed || box.reader.status == .failed {
+                            let message = box.writer.error?.localizedDescription ?? box.reader.error?.localizedDescription ?? "Kodierung fehlgeschlagen"
+                            videoPump.finish(throwing: VideoEngineError.cannotWrite(message))
+                            audioPump?.finish(throwing: VideoEngineError.cannotWrite(message))
+                        } else if cancelFlag.isCancelled {
+                            videoPump.finish(throwing: nil)
+                            audioPump?.finish(throwing: nil)
+                        }
                     }
                 }
                 try await group.waitForAll()
@@ -200,31 +220,68 @@ enum VideoEngine {
         func cancel() { lock.lock(); value = true; lock.unlock() }
     }
 
+    final class WriterBox: @unchecked Sendable {
+        let writer: AVAssetWriter
+        let reader: AVAssetReader
+        init(writer: AVAssetWriter, reader: AVAssetReader) { self.writer = writer; self.reader = reader }
+    }
+
+    /// Resumes the pump continuation exactly once – from the data callback or the watchdog.
+    final class PumpState: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Void, Error>?
+        private var finished = false
+        private var pendingError: Error?
+
+        var isFinished: Bool { lock.lock(); defer { lock.unlock() }; return finished }
+
+        func attach(_ continuation: CheckedContinuation<Void, Error>) {
+            lock.lock()
+            if finished {
+                lock.unlock()
+                if let pendingError { continuation.resume(throwing: pendingError) } else { continuation.resume() }
+                return
+            }
+            self.continuation = continuation
+            lock.unlock()
+        }
+
+        func finish(throwing error: Error?) {
+            lock.lock()
+            guard !finished else { lock.unlock(); return }
+            finished = true
+            pendingError = error
+            let continuation = self.continuation
+            self.continuation = nil
+            lock.unlock()
+            if let continuation {
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        }
+    }
+
     private static func pump(output: AVAssetReaderOutput, input: AVAssetWriterInput, queue: DispatchQueue, cancel: CancelFlag,
-                             onSample: (@Sendable (CMTime) -> Void)?) async throws {
-        let state = CancelFlag()
+                             state: PumpState, onSample: (@Sendable (CMTime) -> Void)?) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            state.attach(continuation)
             input.requestMediaDataWhenReady(on: queue) {
-                guard !state.isCancelled else { return }
+                guard !state.isFinished else { return }
                 while input.isReadyForMoreMediaData {
                     if cancel.isCancelled {
-                        state.cancel()
                         input.markAsFinished()
-                        continuation.resume()
+                        state.finish(throwing: nil)
                         return
                     }
                     if let buffer = output.copyNextSampleBuffer() {
                         onSample?(CMSampleBufferGetPresentationTimeStamp(buffer))
                         if !input.append(buffer) {
-                            state.cancel()
                             input.markAsFinished()
-                            continuation.resume(throwing: VideoEngineError.cannotWrite("Frame konnte nicht geschrieben werden"))
+                            state.finish(throwing: VideoEngineError.cannotWrite("Frame konnte nicht geschrieben werden"))
                             return
                         }
                     } else {
-                        state.cancel()
                         input.markAsFinished()
-                        continuation.resume()
+                        state.finish(throwing: nil)
                         return
                     }
                 }

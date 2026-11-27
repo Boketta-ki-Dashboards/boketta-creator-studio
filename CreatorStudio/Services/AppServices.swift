@@ -62,6 +62,7 @@ final class AppServices {
         Seeder.seedIfNeeded(context: context)
         network.start()
         downloads.restoreAfterLaunch()
+        consumePendingIntent()
         await reminders.refreshAuthorizationStatus()
         if reminders.isAuthorized {
             let posts = (try? context.fetch(FetchDescriptor<ContentPost>())) ?? []
@@ -76,9 +77,15 @@ final class AppServices {
             runAutomaticBackupIfNeeded()
         case .active:
             downloads.resumePollingIfNeeded()
+            consumePendingIntent()
         default:
             break
         }
+    }
+
+    /// Actions handed over by App Intents (Shortcuts, Siri, share sheet via Shortcuts).
+    func consumePendingIntent() {
+        if let url = PendingIntentStore.take() { handle(url: url) }
     }
 
     private func runAutomaticBackupIfNeeded() {

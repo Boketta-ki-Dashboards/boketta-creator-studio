@@ -399,10 +399,10 @@ final class DownloadManager {
     // MARK: - Launch / resume
 
     func restoreAfterLaunch() {
-        let jobs = (try? context.fetch(FetchDescriptor<DownloadJob>())) ?? []
         session.getAllTasks { tasks in
             let running = Set(tasks.compactMap { $0.taskDescription })
             Task { @MainActor in
+                let jobs = (try? self.context.fetch(FetchDescriptor<DownloadJob>())) ?? []
                 for job in jobs where job.state.isActive {
                     if running.contains(job.id.uuidString) {
                         if let task = tasks.first(where: { $0.taskDescription == job.id.uuidString }) as? URLSessionDownloadTask {

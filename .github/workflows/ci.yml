@@ -58,6 +58,7 @@ jobs:
           mkdir -p build
           UDID=$(Scripts/ci_select_simulator.sh)
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" 2>/dev/null || true   # boot in parallel with the build
           xcodebuild build-for-testing \
             -project CreatorStudio.xcodeproj -scheme CreatorStudio \
             -destination "id=$UDID" -derivedDataPath build/DerivedData \

@@ -237,7 +237,11 @@ struct AppSheetView: View {
             }
         case .postEditor(let id):
             ModelLookup(id: id, type: ContentPost.self) { post in
-                NavigationStack { PostDetailView(post: post).appDestinations() }
+                NavigationStack {
+                    PostDetailView(post: post)
+                        .appDestinations()
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fertig") { dismiss() } } }
+                }
             }
         }
     }

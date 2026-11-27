@@ -92,7 +92,7 @@ final class NetworkMonitor {
 @MainActor
 @Observable
 final class ReminderScheduler {
-    static let categoryID = "UPLOAD_REMINDER"
+    nonisolated static let categoryID = "UPLOAD_REMINDER"
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
 
     var isAuthorized: Bool { authorizationStatus == .authorized || authorizationStatus == .provisional }

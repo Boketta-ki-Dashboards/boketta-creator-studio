@@ -9,6 +9,8 @@ import CreatorStudioCore
 @MainActor
 final class AcceptanceTests: XCTestCase {
     var storeURL: URL!
+    /// Keeps containers alive for the duration of a test.
+    var containers: [ModelContainer] = []
 
     override func setUp() async throws {
         storeURL = FileManager.default.temporaryDirectory.appendingPathComponent("test-\(UUID().uuidString).store")
@@ -22,6 +24,7 @@ final class AcceptanceTests: XCTestCase {
 
     func makeContext(onDisk: Bool = false) throws -> (ModelContainer, ModelContext) {
         let container = try PersistenceController.makeContainer(inMemory: !onDisk, url: onDisk ? storeURL : nil)
+        containers.append(container)
         let context = ModelContext(container)
         return (container, context)
     }
@@ -110,6 +113,7 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertEqual(comps.hour, 18)
         XCTAssertEqual(comps.minute, 30)
         post.reminderMinutesBefore = 60
+        try context.save()
         XCTAssertEqual(ReminderScheduler.identifier(for: post.id), "post-\(post.id.uuidString)")
         XCTAssertTrue((post.history ?? []).contains { $0.kind == .scheduled })
     }
