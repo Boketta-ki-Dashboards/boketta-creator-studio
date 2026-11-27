@@ -111,6 +111,32 @@ public enum CompressionPlanner {
                                      meetsTarget: meets, suggestedVideoBitrate: suggestion)
     }
 
+    public struct PassSettings: Equatable, Sendable {
+        public var width: Int
+        public var height: Int
+        public var videoBitrate: Int
+
+        public init(width: Int, height: Int, videoBitrate: Int) {
+            self.width = width
+            self.height = height
+            self.videoBitrate = videoBitrate
+        }
+    }
+
+    /// Settings for a corrective pass after a measured miss. When the encoder overshot strongly
+    /// (it could not follow the bitrate – typical for very detailed or noisy footage), the
+    /// resolution is reduced as well, proportionally to the overshoot. Short side never below 240 px.
+    public static func correctivePass(after previous: PassSettings, actualBytes: Int64, targetBytes: Int64) -> PassSettings {
+        let ratio = max(Double(actualBytes) / Double(max(targetBytes, 1)), 1)
+        let bitrate = max(minimumVideoBitrate, Int(Double(previous.videoBitrate) / ratio * (1 - safetyFraction)))
+        guard ratio > 1.25 else { return PassSettings(width: previous.width, height: previous.height, videoBitrate: bitrate) }
+        let shortSide = Double(min(previous.width, previous.height))
+        let factor = max(1 / ratio.squareRoot(), 240 / max(shortSide, 1))
+        guard factor < 1 else { return PassSettings(width: previous.width, height: previous.height, videoBitrate: bitrate) }
+        return PassSettings(width: even(Double(previous.width) * factor), height: even(Double(previous.height) * factor),
+                            videoBitrate: bitrate)
+    }
+
     static func even(_ value: Double) -> Int {
         let v = Int(value.rounded())
         return max(2, v - v % 2)

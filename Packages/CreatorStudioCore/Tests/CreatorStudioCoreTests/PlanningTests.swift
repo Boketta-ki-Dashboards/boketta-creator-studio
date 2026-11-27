@@ -33,6 +33,21 @@ final class CompressionPlannerTests: XCTestCase {
         }
     }
 
+    func testCorrectivePassReducesResolutionOnlyOnStrongOvershoot() {
+        let first = CompressionPlanner.PassSettings(width: 1280, height: 720, videoBitrate: 5_000_000)
+        let mild = CompressionPlanner.correctivePass(after: first, actualBytes: 2_200_000, targetBytes: 2_000_000)
+        XCTAssertEqual(mild.width, 1280)
+        XCTAssertLessThan(mild.videoBitrate, 5_000_000)
+        let strong = CompressionPlanner.correctivePass(after: first, actualBytes: 11_000_000, targetBytes: 2_000_000)
+        XCTAssertLessThan(strong.width, 1280)
+        XCTAssertEqual(strong.width % 2, 0)
+        XCTAssertEqual(Double(strong.width) / Double(strong.height), 16.0 / 9.0, accuracy: 0.02)
+        let tiny = CompressionPlanner.correctivePass(after: CompressionPlanner.PassSettings(width: 426, height: 240, videoBitrate: 300_000),
+                                                    actualBytes: 50_000_000, targetBytes: 1_000_000)
+        XCTAssertEqual(tiny.height, 240, "never below 240 px short side")
+        XCTAssertEqual(tiny.videoBitrate, CompressionPlanner.minimumVideoBitrate)
+    }
+
     func testEvaluationSuggestsCorrectivePass() {
         let over = CompressionPlanner.evaluate(actualBytes: 27_500_000, targetBytes: 25_000_000, usedVideoBitrate: 3_000_000)
         XCTAssertFalse(over.meetsTarget)

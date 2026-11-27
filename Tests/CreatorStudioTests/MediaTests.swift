@@ -23,7 +23,9 @@ final class MediaTests: XCTestCase {
     }
 
     func makeImage(_ color: UIColor, name: String) throws -> URL {
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48)).image { ctx in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48), format: format).image { ctx in
             color.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
         }
@@ -32,7 +34,7 @@ final class MediaTests: XCTestCase {
         return url
     }
 
-    /// Writes an H.264 video of random noise frames (hard to compress → large file).
+    /// Writes an H.264 video: moving gradient with a band of random noise (detailed, but compressible like real footage).
     func makeNoiseVideo(seconds: Int, width: Int, height: Int, bitrate: Int) async throws -> URL {
         let url = root.appendingPathComponent("noise-\(UUID().uuidString.prefix(4)).mp4")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -58,8 +60,16 @@ final class MediaTests: XCTestCase {
             CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
             let pixel = try XCTUnwrap(buffer)
             CVPixelBufferLockBaseAddress(pixel, [])
-            let base = CVPixelBufferGetBaseAddress(pixel)!
-            arc4random_buf(base, CVPixelBufferGetBytesPerRow(pixel) * height)
+            let base = CVPixelBufferGetBaseAddress(pixel)!.assumingMemoryBound(to: UInt8.self)
+            let rowBytes = CVPixelBufferGetBytesPerRow(pixel)
+            for row in 0..<height {
+                let line = base.advanced(by: row * rowBytes)
+                if row < height / 8 {
+                    arc4random_buf(line, width * 4)
+                } else {
+                    memset(line, Int32((row / 4 + frame * 3) % 255), width * 4)
+                }
+            }
             CVPixelBufferUnlockBaseAddress(pixel, [])
             adaptor.append(pixel, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps)))
         }
@@ -120,7 +130,7 @@ final class MediaTests: XCTestCase {
         let source = try await makeNoiseVideo(seconds: 3, width: 1280, height: 720, bitrate: 25_000_000)
         let (_, context, store) = try makeServices()
         let imported = try await store.importFile(at: source, origin: .files, context: context).asset
-        XCTAssertGreaterThan(imported.byteSize, 4_000_000, "noise video should be large")
+        XCTAssertGreaterThan(imported.byteSize, 2_500_000, "source must be larger than the target")
         let target: Int64 = 2_000_000
         let center = MediaProcessingCenter(container: context.container, mediaStore: store)
         let result: MediaProcessingCenter.OperationResult = try await withCheckedThrowingContinuation { continuation in

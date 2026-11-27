@@ -160,24 +160,29 @@ final class MediaProcessingCenter {
             let plan = try CompressionPlanner.plan(durationSeconds: info.duration, targetBytes: targetBytes, sourceBytes: sourceBytes,
                                                    sourceWidth: Int(info.displaySize.width), sourceHeight: Int(info.displaySize.height),
                                                    frameRate: info.frameRate, hasAudio: info.hasAudio, codec: codec)
-            var bitrate = plan.videoBitrate
+            var pass = CompressionPlanner.PassSettings(width: plan.outputWidth, height: plan.outputHeight, videoBitrate: plan.videoBitrate)
+            var used = pass
             var passes = 0
+            let maxPasses = allowSecondPass ? 3 : 1
             var evaluation: CompressionEvaluation
             repeat {
                 passes += 1
-                let settings = TranscodeSettings(width: plan.outputWidth, height: plan.outputHeight, videoBitrate: bitrate, codec: codec,
+                used = pass
+                let settings = TranscodeSettings(width: pass.width, height: pass.height, videoBitrate: pass.videoBitrate, codec: codec,
                                                  audioBitrate: max(plan.audioBitrate, 32_000), removeAudio: !info.hasAudio)
-                let base = Double(passes - 1) * 0.5
+                let base = Double(passes - 1) / Double(maxPasses)
                 try await VideoEngine.transcode(input: input, output: output, settings: settings) { value in
-                    progress(allowSecondPass ? base + value * 0.5 : value)
+                    progress(base + value / Double(maxPasses))
                 }
                 let size = Int64((try? output.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-                evaluation = CompressionPlanner.evaluate(actualBytes: size, targetBytes: targetBytes, usedVideoBitrate: bitrate)
-                if let next = evaluation.suggestedVideoBitrate { bitrate = next }
-            } while !evaluation.meetsTarget && allowSecondPass && passes < 2
-            var summary = "Ziel \(CoreFormat.bytes(targetBytes)) · Ergebnis \(CoreFormat.bytes(evaluation.actualBytes)) (\(CoreFormat.signed(evaluation.deviationPercent, digits: 1)) %) · \(plan.outputWidth)×\(plan.outputHeight) · \(CoreFormat.bitrate(bitrate)) · \(passes) Durchgang/Durchgänge"
+                evaluation = CompressionPlanner.evaluate(actualBytes: size, targetBytes: targetBytes, usedVideoBitrate: pass.videoBitrate)
+                if !evaluation.meetsTarget {
+                    pass = CompressionPlanner.correctivePass(after: pass, actualBytes: size, targetBytes: targetBytes)
+                }
+            } while !evaluation.meetsTarget && passes < maxPasses
+            var summary = "Ziel \(CoreFormat.bytes(targetBytes)) · Ergebnis \(CoreFormat.bytes(evaluation.actualBytes)) (\(CoreFormat.signed(evaluation.deviationPercent, digits: 1)) %) · \(used.width)×\(used.height) · \(CoreFormat.bitrate(used.videoBitrate)) · \(passes) Durchgang/Durchgänge"
             if !evaluation.meetsTarget {
-                summary += " · Ziel NICHT erreicht – erneut mit kleinerer Zielgröße komprimieren"
+                summary += " · Ziel NICHT erreicht (sehr detailreiches Material) – kleinere Zielgröße oder kürzeren Ausschnitt wählen"
             }
             if let note = plan.note { summary += " · \(note)" }
             return summary
