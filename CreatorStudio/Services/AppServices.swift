@@ -20,6 +20,15 @@ final class AppServices {
 
     static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
+    /// DEBUG-only demo mode for screenshots (in-memory, clearly marked demo data).
+    static var isDemoMode: Bool {
+        #if DEBUG
+        return DemoData.isRequested
+        #else
+        return false
+        #endif
+    }
+
     init(container: ModelContainer, storageError: String? = nil) {
         self.container = container
         self.storageError = storageError
@@ -33,7 +42,7 @@ final class AppServices {
     static func makeShared() -> AppServices {
         let services: AppServices
         do {
-            let container = try PersistenceController.makeContainer(inMemory: isRunningTests)
+            let container = try PersistenceController.makeContainer(inMemory: isRunningTests || isDemoMode)
             services = AppServices(container: container)
         } catch {
             // Never delete the user's store automatically – show the error and run in memory.
@@ -47,6 +56,9 @@ final class AppServices {
     var context: ModelContext { container.mainContext }
 
     func didLaunch() async {
+        #if DEBUG
+        if Self.isDemoMode { DemoData.seed(context) }
+        #endif
         Seeder.seedIfNeeded(context: context)
         network.start()
         downloads.restoreAfterLaunch()
@@ -84,7 +96,7 @@ final class AppServices {
     }
 
     /// `creatorstudio://download?url=…`, `creatorstudio://idea?text=…`, `creatorstudio://post/<uuid>`,
-    /// `creatorstudio://upload/<uuid>`.
+    /// `creatorstudio://upload/<uuid>`, `creatorstudio://open/<module>` (e.g. `open/calendar`).
     func handle(url: URL) {
         guard url.scheme == "creatorstudio" else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -104,6 +116,8 @@ final class AppServices {
             if let id = UUID(uuidString: url.lastPathComponent) {
                 router.sheet = url.host == "upload" ? .uploadAssistant(id) : .postEditor(id)
             }
+        case "open":
+            if let module = AppModule(rawValue: url.lastPathComponent) { router.open(module) }
         case "oauth":
             PlatformAuthCoordinator.shared.handleCallback(url)
         default:

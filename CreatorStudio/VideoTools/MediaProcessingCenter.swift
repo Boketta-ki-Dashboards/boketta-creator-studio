@@ -99,8 +99,9 @@ final class MediaProcessingCenter {
         let derivedFrom = inputs.first?.id
         let account = inputs.first?.account
         let post = inputs.first?.post
-        tasks[id] = Task { [weak self] in
-            guard let self else { return }
+        // Strong capture on purpose: the operation must always finish and report back,
+        // even if the caller drops its reference. The task removes itself when done.
+        tasks[id] = Task { [self] in
             do {
                 let summary = try await work(output) { value in
                     Task { @MainActor in self.active[id]?.progress = value }

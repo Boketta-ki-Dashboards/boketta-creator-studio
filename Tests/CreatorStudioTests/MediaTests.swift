@@ -119,6 +119,7 @@ final class MediaTests: XCTestCase {
         let result: MediaProcessingCenter.OperationResult = try await withCheckedThrowingContinuation { continuation in
             _ = center.compress(imported, targetBytes: target, codec: .h264, allowSecondPass: true) { continuation.resume(with: $0) }
         }
+        withExtendedLifetime(center) {}
         let output = result.asset
         XCTAssertTrue(store.fileExists(output))
         XCTAssertFalse(output.isOriginal)

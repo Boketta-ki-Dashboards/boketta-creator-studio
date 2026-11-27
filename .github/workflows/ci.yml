@@ -40,7 +40,7 @@ jobs:
   ios:
     name: iOS app (Xcode, simulator)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -73,9 +73,44 @@ jobs:
             -project CreatorStudio.xcodeproj -scheme CreatorStudio \
             -destination "id=$SIM_UDID" -derivedDataPath build/DerivedData \
             -resultBundlePath build/TestResults.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600 \
             CODE_SIGNING_ALLOWED=NO > build/xcodebuild-test.log 2>&1 || {
               grep -E "error:|failed|Failing|XCTAssert" build/xcodebuild-test.log | head -120; tail -n 60 build/xcodebuild-test.log; exit 1; }
           grep -E "Test Suite|Executed|passed|failed" build/xcodebuild-test.log | tail -n 80
+      - name: Screenshots (DEBUG demo data, iPhone + iPad, light + dark)
+        if: success()
+        run: |
+          APP=build/DerivedData/Build/Products/Debug-iphonesimulator/CreatorStudio.app
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
+          mkdir -p build/screenshots
+          shoot() {
+            local udid=$1 prefix=$2
+            xcrun simctl boot "$udid" 2>/dev/null || true
+            xcrun simctl bootstatus "$udid" -b > /dev/null
+            xcrun simctl install "$udid" "$APP"
+            for appearance in light dark; do
+              xcrun simctl ui "$udid" appearance "$appearance"
+              xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
+              xcrun simctl launch "$udid" "$BUNDLE" -CreatorStudioDemoData YES > /dev/null
+              sleep 8
+              for module in dashboard calendar posts kanban series prompts analytics downloader mediaLibrary videoTools accounts settings; do
+                xcrun simctl openurl "$udid" "creatorstudio://open/$module" || true
+                sleep 2.5
+                xcrun simctl io "$udid" screenshot "build/screenshots/${prefix}-${appearance}-${module}.png" > /dev/null
+              done
+            done
+          }
+          shoot "$SIM_UDID" iphone
+          IPAD=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next((x["udid"] for r,l in sorted(d.items(), reverse=True) if "iOS" in r for x in l if x["name"].startswith("iPad Pro")), ""))')
+          if [ -n "$IPAD" ]; then shoot "$IPAD" ipad; fi
+          ls build/screenshots | wc -l
+      - name: Upload screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
