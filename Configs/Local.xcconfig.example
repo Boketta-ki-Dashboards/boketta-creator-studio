@@ -1,0 +1,3 @@
+// Copy to Configs/Local.xcconfig and fill in your values. Never commit Local.xcconfig.
+DEVELOPMENT_TEAM = YOURTEAMID
+BUNDLE_ID_PREFIX = com.yourname

@@ -1,0 +1,466 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		96ACB0629F23AEA54EE673C2 /* CreatorStudioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0E765E05B1DD4D4FE1D83C83 /* CreatorStudioCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DED5B2FE6502137764F50B9D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A8023A86A423B5DB6A3CAA06 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5D067D2A7E0EA5E25D4CD497;
+			remoteInfo = CreatorStudio;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		E64D6B5CE211F19EDAD07C2F /* CreatorStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CreatorStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2536AEDB78232C2E227E4676 /* CreatorStudioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CreatorStudioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B289E191DF20F402E4CEEC4B /* CreatorStudio.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = CreatorStudio.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		05BA8DBA6E15E62E073C8157 /* Exceptions for "CreatorStudio" folder in "CreatorStudio" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 5D067D2A7E0EA5E25D4CD497 /* CreatorStudio */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		227DC80D57895C1ED34F99DB /* CreatorStudio */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				05BA8DBA6E15E62E073C8157 /* Exceptions for "CreatorStudio" folder in "CreatorStudio" target */,
+			);
+			path = CreatorStudio;
+			sourceTree = "<group>";
+		};
+		F37CBAC6AA2EFDDB917E792F /* CreatorStudioTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests/CreatorStudioTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		9EF2003C88FE8B589464179B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				96ACB0629F23AEA54EE673C2 /* CreatorStudioCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0C268FEBE0C49E6C19EF288F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D33B1F830A2559368B7C3989 = {
+			isa = PBXGroup;
+			children = (
+				227DC80D57895C1ED34F99DB /* CreatorStudio */,
+				F37CBAC6AA2EFDDB917E792F /* CreatorStudioTests */,
+				03A811C8F51757CBE11CB19A /* Configs */,
+				479350DFD5767A79972D15D4 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		03A811C8F51757CBE11CB19A /* Configs */ = {
+			isa = PBXGroup;
+			children = (
+				B289E191DF20F402E4CEEC4B /* CreatorStudio.xcconfig */,
+			);
+			path = Configs;
+			sourceTree = "<group>";
+		};
+		479350DFD5767A79972D15D4 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E64D6B5CE211F19EDAD07C2F /* CreatorStudio.app */,
+				2536AEDB78232C2E227E4676 /* CreatorStudioTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5D067D2A7E0EA5E25D4CD497 /* CreatorStudio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 75699F8E15D806AE012E5571 /* Build configuration list for PBXNativeTarget "CreatorStudio" */;
+			buildPhases = (
+				A943101E1072BF6B74E40C57 /* Sources */,
+				9EF2003C88FE8B589464179B /* Frameworks */,
+				69FC62E6858EE1042A631E43 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				227DC80D57895C1ED34F99DB /* CreatorStudio */,
+			);
+			name = CreatorStudio;
+			packageProductDependencies = (
+				0E765E05B1DD4D4FE1D83C83 /* CreatorStudioCore */,
+			);
+			productName = CreatorStudio;
+			productReference = E64D6B5CE211F19EDAD07C2F /* CreatorStudio.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F08AB531A135001C7713616C /* CreatorStudioTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 15831476297882FA78B578DE /* Build configuration list for PBXNativeTarget "CreatorStudioTests" */;
+			buildPhases = (
+				48CA34D7FB620901EF45B639 /* Sources */,
+				0C268FEBE0C49E6C19EF288F /* Frameworks */,
+				EE434DBBA18A8F37AA7E61ED /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				34C310C1C42FD6A1AF9C8A76 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F37CBAC6AA2EFDDB917E792F /* CreatorStudioTests */,
+			);
+			name = CreatorStudioTests;
+			packageProductDependencies = (
+			);
+			productName = CreatorStudioTests;
+			productReference = 2536AEDB78232C2E227E4676 /* CreatorStudioTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A8023A86A423B5DB6A3CAA06 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					5D067D2A7E0EA5E25D4CD497 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					F08AB531A135001C7713616C = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 5D067D2A7E0EA5E25D4CD497;
+					};
+				};
+			};
+			buildConfigurationList = D6796BBA4CFF93ECB0A1FD58 /* Build configuration list for PBXProject "CreatorStudio" */;
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				de,
+				en,
+				Base,
+			);
+			mainGroup = D33B1F830A2559368B7C3989;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C0DC6BCEDC6CD9A988C2C723 /* XCLocalSwiftPackageReference "Packages/CreatorStudioCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 479350DFD5767A79972D15D4 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5D067D2A7E0EA5E25D4CD497 /* CreatorStudio */,
+				F08AB531A135001C7713616C /* CreatorStudioTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		69FC62E6858EE1042A631E43 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE434DBBA18A8F37AA7E61ED /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A943101E1072BF6B74E40C57 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48CA34D7FB620901EF45B639 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		34C310C1C42FD6A1AF9C8A76 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5D067D2A7E0EA5E25D4CD497 /* CreatorStudio */;
+			targetProxy = DED5B2FE6502137764F50B9D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A21AE655FEA5EAF5054E4508 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = "18.0";
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = "5.0";
+			};
+			name = Debug;
+		};
+		89712C2241100D0897A55B14 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = "18.0";
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = "5.0";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B46F1DF2FDD8744FAB5CC4BB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B289E191DF20F402E4CEEC4B /* CreatorStudio.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CreatorStudio/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Creator Studio";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Creator Studio verbindet sich auf Wunsch mit deinem privaten Mac-Media-Service im lokalen Netzwerk.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Creator Studio speichert heruntergeladene und bearbeitete Medien auf deinen Wunsch in deiner Fotomediathek.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "0.2.0";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B90F9DB80D1AFCEFE9E527E5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B289E191DF20F402E4CEEC4B /* CreatorStudio.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CreatorStudio/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Creator Studio";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Creator Studio verbindet sich auf Wunsch mit deinem privaten Mac-Media-Service im lokalen Netzwerk.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Creator Studio speichert heruntergeladene und bearbeitete Medien auf deinen Wunsch in deiner Fotomediathek.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "0.2.0";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		341E3DD8C6C23C78D16AB0CA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B289E191DF20F402E4CEEC4B /* CreatorStudio.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = "0.2.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).creatorstudio.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CreatorStudio.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CreatorStudio";
+			};
+			name = Debug;
+		};
+		0DEB73517D7C90B960283C5F /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B289E191DF20F402E4CEEC4B /* CreatorStudio.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = "0.2.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).creatorstudio.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CreatorStudio.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CreatorStudio";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D6796BBA4CFF93ECB0A1FD58 /* Build configuration list for PBXProject "CreatorStudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A21AE655FEA5EAF5054E4508 /* Debug */,
+				89712C2241100D0897A55B14 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		75699F8E15D806AE012E5571 /* Build configuration list for PBXNativeTarget "CreatorStudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B46F1DF2FDD8744FAB5CC4BB /* Debug */,
+				B90F9DB80D1AFCEFE9E527E5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		15831476297882FA78B578DE /* Build configuration list for PBXNativeTarget "CreatorStudioTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				341E3DD8C6C23C78D16AB0CA /* Debug */,
+				0DEB73517D7C90B960283C5F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C0DC6BCEDC6CD9A988C2C723 /* XCLocalSwiftPackageReference "Packages/CreatorStudioCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CreatorStudioCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0E765E05B1DD4D4FE1D83C83 /* CreatorStudioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CreatorStudioCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A8023A86A423B5DB6A3CAA06 /* Project object */;
+}

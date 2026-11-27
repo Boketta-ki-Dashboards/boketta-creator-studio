@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: Core package (Linux, Swift 6.2)
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test CreatorStudioCore
+        working-directory: Packages/CreatorStudioCore
+        run: swift test 2>&1 | tail -n 60
+
+  backend:
+    name: Mac media service (Python tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          if [ -f Backend/requirements-dev.txt ]; then pip install -r Backend/requirements-dev.txt; else echo "no backend yet"; fi
+      - name: Run tests
+        run: |
+          if [ -d Backend/tests ]; then cd Backend && python -m pytest -q; else echo "no backend tests yet"; fi
+
+  ios:
+    name: iOS app (Xcode, simulator)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Verify generated Xcode project is up to date
+        run: python3 Scripts/generate_xcodeproj.py --check
+      - name: Core package tests (macOS)
+        working-directory: Packages/CreatorStudioCore
+        run: swift test 2>&1 | tail -n 30
+      - name: Build app and tests
+        run: |
+          set -o pipefail
+          mkdir -p build
+          UDID=$(Scripts/ci_select_simulator.sh)
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcodebuild build-for-testing \
+            -project CreatorStudio.xcodeproj -scheme CreatorStudio \
+            -destination "id=$UDID" -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO > build/xcodebuild-build.log 2>&1 || {
+              echo "::group::Compiler errors"; grep -E "error:|fatal error" build/xcodebuild-build.log | sort -u | head -150; echo "::endgroup::";
+              tail -n 40 build/xcodebuild-build.log; exit 1; }
+          grep -E "warning:" build/xcodebuild-build.log | sort -u | head -40 || true
+          echo "BUILD SUCCEEDED"
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project CreatorStudio.xcodeproj -scheme CreatorStudio \
+            -destination "id=$SIM_UDID" -derivedDataPath build/DerivedData \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO > build/xcodebuild-test.log 2>&1 || {
+              grep -E "error:|failed|Failing|XCTAssert" build/xcodebuild-test.log | head -120; tail -n 60 build/xcodebuild-test.log; exit 1; }
+          grep -E "Test Suite|Executed|passed|failed" build/xcodebuild-test.log | tail -n 80
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode-logs
+          path: |
+            build/*.log
+            build/TestResults.xcresult
+          if-no-files-found: ignore
