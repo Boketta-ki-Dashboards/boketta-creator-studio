@@ -116,13 +116,12 @@ struct AnalyticsView: View {
         let followerGrowth = selectedAccounts.compactMap { AnalyticsMath.growth(points($0, \.followers), in: interval) }
         let likesGrowth = selectedAccounts.compactMap { AnalyticsMath.growth(points($0, \.likes), in: interval) }
         let latestFollowers = selectedAccounts.compactMap { account in account.sortedSnapshots.last(where: { $0.followers != nil })?.followers }.reduce(0, +)
-        let spend = selectedAccounts.flatMap { $0.sortedSnapshots }.filter { interval.contains($0.capturedAt) }.compactMap(\.adSpend).reduce(0, +)
-            + relevantPostSnapshots.filter { interval.contains($0.capturedAt) }.compactMap(\.adSpend).reduce(0, +)
+        let spend = totalSpend
         let gained = followerGrowth.map(\.absolute).reduce(0, +)
         let published = publishedPosts.filter { filter.includesAccount($0.account?.id) && interval.contains($0.publishedAt ?? .distantPast) }.count
         let latestPerPost = latestPostMetrics
         let views = latestPerPost.compactMap(\.views).reduce(0, +)
-        let interactions = latestPerPost.map { ($0.likes ?? 0) + ($0.comments ?? 0) + ($0.shares ?? 0) + ($0.saves ?? 0) }.reduce(0, +)
+        let interactions = latestPerPost.map(Self.interactions).reduce(0, +)
         let engagement = views > 0 ? Double(interactions) / Double(views) * 100 : nil
         return SectionCard("Kennzahlen", symbol: "gauge.with.dots.needle.33percent", subtitle: "\(selectedAccounts.count) Accounts · \(range.title)") {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
@@ -139,6 +138,22 @@ struct AnalyticsView: View {
                          label: "Kosten pro Follower", footnote: "Nur bei Ausgaben und Zuwachs")
             }
         }
+    }
+
+    private static func interactions(_ snapshot: PostMetricSnapshot) -> Int {
+        let likes: Int = snapshot.likes ?? 0
+        let comments: Int = snapshot.comments ?? 0
+        let shares: Int = snapshot.shares ?? 0
+        let saves: Int = snapshot.saves ?? 0
+        return likes + comments + shares + saves
+    }
+
+    private var totalSpend: Double {
+        let range = interval
+        let accountSnapshots: [AccountMetricSnapshot] = selectedAccounts.flatMap { $0.sortedSnapshots }
+        let accountSpend: Double = accountSnapshots.filter { range.contains($0.capturedAt) }.compactMap { $0.adSpend }.reduce(0, +)
+        let postSpend: Double = relevantPostSnapshots.filter { range.contains($0.capturedAt) }.compactMap { $0.adSpend }.reduce(0, +)
+        return accountSpend + postSpend
     }
 
     private var relevantPostSnapshots: [PostMetricSnapshot] {

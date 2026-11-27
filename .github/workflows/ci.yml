@@ -29,12 +29,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Install dependencies
-        run: |
-          if [ -f Backend/requirements-dev.txt ]; then pip install -r Backend/requirements-dev.txt; else echo "no backend yet"; fi
+        run: pip install -r Backend/requirements-dev.txt
       - name: Run tests
-        run: |
-          if [ -d Backend/tests ]; then cd Backend && python -m pytest -q; else echo "no backend tests yet"; fi
+        working-directory: Backend
+        run: python -m pytest -q
 
   ios:
     name: iOS app (Xcode, simulator)

@@ -18,3 +18,6 @@ __pycache__/
 Configs/Local.xcconfig
 *.xcresult
 build/
+
+# Python
+.pytest_cache/

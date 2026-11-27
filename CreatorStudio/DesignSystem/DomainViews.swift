@@ -14,7 +14,7 @@ struct AccountAvatar: View {
             } else {
                 let hex = account?.colorHex ?? "#8A9A91"
                 ZStack {
-                    Color(hexString: hex).gradient
+                    Rectangle().fill(Color(hexString: hex).gradient)
                     Image(systemName: account?.symbolName ?? "questionmark")
                         .font(.system(size: size * 0.44, weight: .semibold))
                         .contrastingForeground(for: hex)

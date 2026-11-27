@@ -186,7 +186,7 @@ final class MediaStore {
         temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
     }
 
-    static func sanitizedFileName(_ name: String) -> String {
+    nonisolated static func sanitizedFileName(_ name: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_. "))
         var cleaned = String(name.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" })
         cleaned = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
