@@ -1,0 +1,15 @@
+.DS_Store
+DerivedData/
+.build/
+**/xcuserdata/
+*.xcuserstate
+.env
+.env.*
+!.env.example
+*.p12
+*.mobileprovision
+Downloads/
+LocalMedia/
+Backups/
+__pycache__/
+.venv/

@@ -1,0 +1,3 @@
+# Preliminary reference audit
+
+Source: deploy-6addc7e76ec54e3676406dcf.zip; 20 ZIP entries including two directories, 54,026,523 uncompressed bytes. index.html (3,702,163 bytes), bundled HTML/CSS/JS; title Boketta · Testversion. It contains a browser editor (cuts, images, text, music, project files, export), marketing research, CSV, manual planner, local vault, localization and localStorage persistence. The YouTube media service is explicitly described as not connected; yt-dlp and FFmpeg backend needed. The archive contains FFmpeg WebAssembly (32,232,419 bytes) and JS runtime, backgrounds and licenses. Do not port the WASM runtime blindly. Full component audit is required once source is uploaded. No browser runtime test performed.
