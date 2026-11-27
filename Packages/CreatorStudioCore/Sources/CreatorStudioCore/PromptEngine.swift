@@ -101,6 +101,13 @@ public struct PromptResolution: Equatable, Sendable {
     public var placeholders: [String]
 
     public var isComplete: Bool { unresolved.isEmpty }
+
+    public init(text: String, values: [String: ResolvedPromptValue], unresolved: [String], placeholders: [String]) {
+        self.text = text
+        self.values = values
+        self.unresolved = unresolved
+        self.placeholders = placeholders
+    }
 }
 
 /// Built-in placeholder names with German descriptions.

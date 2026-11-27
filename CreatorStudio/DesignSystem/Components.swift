@@ -32,8 +32,8 @@ struct Eyebrow: View {
 struct PageHeader: View {
     var eyebrow: String
     var title: String
-    var subtitle: String? = nil
     var accent: String? = nil
+    var subtitle: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
