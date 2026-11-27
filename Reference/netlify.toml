@@ -1,0 +1,26 @@
+# Static test app only. The complete Next.js app and media worker remain in src/.
+# Explicitly skip the auto-detected Next.js plugin for this static test site.
+[build]
+  base = "netlify-site"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Dependency-free research endpoints; media rendering remains in the full backend.
+[functions]
+  directory = "functions"
+  node_bundler = "esbuild"
