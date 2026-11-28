@@ -46,7 +46,7 @@
 | Download-Provider | A: native Engine (direkte Mediendateien, HEAD-Prüfung des Inhaltstyps); B: Mac-Service (Plattformlinks) | iOS kann keine `Process`/yt-dlp ausführen; UI bleibt einheitlich, Provider wird angezeigt |
 | Verifikation | App: `MediaInspector.verify` (Größe, Spuren, Dauer, Bild dekodierbar) + Service-SHA-256; Service: ffprobe | „Erfolgreich“ erst bei realer, nicht leerer, lesbarer Datei |
 | Video-Tools | AVFoundation (AVAssetReader/Writer-Transcoder, AVAssetExportSession, AVMutableComposition, Core-Image-Komposition) | Hardwarebeschleunigt, keine GPL-WASM-Engine |
-| Zielgrößen-Komprimierung | `CompressionPlanner` (Core): Bitratenbudget minus Audio, 2 % Container-Overhead, 4 % Sicherheitsmarge, Auflösungsleiter nach Bits/Pixel; Messung + optional 2. Durchgang | Ergebnis wird real gemessen, Abweichung angezeigt |
+| Zielgrößen-Komprimierung | `CompressionPlanner` (Core): Bitratenbudget minus Audio, 2 % Container-Overhead, 4 % Sicherheitsmarge, Auflösungsleiter nach Bits/Pixel; Messung + bis zu 3 Korrekturdurchgänge (`correctivePass`: Bitrate proportional, bei > 25 % Überschreitung auch Auflösung, kurze Seite ≥ 240 px) | Ergebnis wird real gemessen, Abweichung angezeigt |
 | Projekt | `CreatorStudio.xcodeproj` mit dateisystem-synchronisierten Gruppen (objectVersion 77), erzeugt durch `Scripts/generate_xcodeproj.py` (`--check` in CI) | Reproduzierbar, keine pbxproj-Merge-Konflikte bei neuen Dateien |
 | Signierung | `Configs/CreatorStudio.xcconfig` + git-ignorierte `Configs/Local.xcconfig` (Team, Bundle-Präfix) | Persönliche Daten nicht im Repo |
 | macOS-Vorbereitung | Geschäftslogik im plattformneutralen Core-Package; Modelle/Services ohne UIKit-Abhängigkeit außer Medien-Export | Spätere Mac-App kann Core + Modelle wiederverwenden |

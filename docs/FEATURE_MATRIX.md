@@ -28,7 +28,7 @@ Legende Priorität: **A** = Kern, **B** = wichtig, **C** = später. Status Refer
 | Video-Editor: Musik/Lautstärke | ✅ | mittel | Lautstärke ändern, Ton entfernen, Ton extrahieren (M4A) | A | 0.2 | – |
 | Video-Editor: Titel-/Bildebenen, Timeline, Undo, Projektdatei | ✅ | gering | – | C | – | Vollwertiger Mehrspur-Editor gehört in CapCut/Final Cut; hoher Aufwand, geringer Zusatznutzen |
 | FFmpeg-WebAssembly-Engine | ✅ | – | Durch AVFoundation ersetzt | – | – | 32 MB GPL-WASM, auf iOS langsam/speicherintensiv; AVFoundation ist nativ, hardwarebeschleunigt |
-| Zielgrößen-Komprimierung | – (neu) | hoch | 25/28/30 MB + eigener Wert, Bitratenplanung, Messung, zweiter Durchgang | A | 0.2 | – |
+| Zielgrößen-Komprimierung | – (neu) | hoch | 25/28/30 MB + eigener Wert, Bitratenplanung, Messung, Korrekturdurchgänge | A | 0.2 | – |
 | Thumbnail | – (neu) | mittel | Standbild-Export als JPEG | B | 0.2 | – |
 | Safe-Area-Vorschau | – (neu) | mittel | Overlay TikTok/Reels/Shorts | B | 0.2 | – |
 | Zitate-Studio (15-s-Zitatvideos, Voiceover, OCR) | ⚠️ | gering für Workflow | – | C | – | Hängt an fehlendem Backend und kostenpflichtigen KI-Diensten (Z.AI, Whisper) |

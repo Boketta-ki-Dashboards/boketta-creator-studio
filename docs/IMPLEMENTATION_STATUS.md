@@ -68,7 +68,7 @@ Ergebnisse der Testläufe: siehe `TEST_REPORT.md`.
 | Mac aus/nicht erreichbar erkennen, Offline erkennen | ✅ (Fehlerpfad-Test) / 🟡 UI | `ServiceStatus`, `NetworkMonitor` |
 | Export in Fotos (add-only), Dateien, Share Sheet; Account-/Beitragszuordnung | 🟡 (Gerät) | `PhotoLibraryExporter`, `DocumentExporter` |
 | Medienbibliothek: Import Fotos/Dateien, Vorschau, Suche, Filter, Sortierung, Mehrfachauswahl, Duplikate, Speicher, fehlende Dateien, relative Pfade | ✅ Import/Duplikate/fehlende Dateien (Tests) / 🟡 UI | `MediaStore`, `MediaLibraryView` |
-| Komprimierung auf Zielgröße (25/28/30 MB/eigener Wert), Messung, Abweichung, 2. Durchgang | ✅ (Planner-Tests + echter Simulator-Test) | `CompressionPlanner`, `MediaProcessingCenter.compress` |
+| Komprimierung auf Zielgröße (25/28/30 MB/eigener Wert), Messung, Abweichung, bis zu 3 Korrekturdurchgänge | ✅ (Planner-Tests + echter Simulator-Test) | `CompressionPlanner`, `MediaProcessingCenter.compress` |
 | Konvertierung, Auflösung, Zuschneiden, Zusammenfügen, Ton entfernen/extrahieren, Lautstärke | ✅ Schnitt/Auflösung (Tests) / 🟡 übrige | `VideoEngine` |
 | Seitenverhältnis 9:16/16:9/1:1/4:5 mit Farbe/Unschärfe, Thumbnail, Safe-Area-Vorschau | ✅ Seitenverhältnis + Thumbnail (Tests) / 🟡 Safe-Area | `VideoEngine`, `SafeAreaPreview` |
 | Gesichtserkennung/Verpixelung, Stabilisierung | ⏳ | Roadmap 0.3 |

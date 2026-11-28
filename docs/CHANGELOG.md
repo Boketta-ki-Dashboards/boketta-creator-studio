@@ -1,5 +1,14 @@
 # Changelog
 
+## Unveröffentlicht – Feinschliff nach CI-Sichtprüfung (2026-11-28)
+
+### Behoben
+- Accountübersicht im Dashboard: Kennzahlen rutschen auf schmalen Displays unter den Namen statt mitten im Wort umzubrechen.
+- iPad-Dashboard: zwei unabhängige Spalten – Karten werden nicht mehr auf die Höhe der Nachbarkarte gestreckt.
+- Beitragskarte: Account-Farbbalken passt sich immer der Inhaltshöhe an.
+- Plattform-Symbol am Account-Avatar ist im Dunkelmodus sichtbar.
+- CI-Screenshots öffnen die Module per DEBUG-Startargument (statt `simctl openurl`, das einen Systemdialog zeigte).
+
 ## 0.2.0 – Download & Media Center (2026-11-27)
 
 ### Neu
@@ -9,7 +18,7 @@
 - Verifikation: Download gilt erst als erfolgreich bei realer, nicht leerer, lesbarer Datei (App) + ffprobe/SHA-256 (Mac).
 - Medienbibliothek: Import aus Fotos und Dateien, SHA-256-Duplikaterkennung, Suche/Filter/Sortierung, Mehrfachauswahl, Vorschau (AVKit/Quick Look), Speicherübersicht, fehlende/verwaiste Dateien, Account-/Beitragszuordnung, Tags, Favoriten.
 - Export in Fotos (nur „Hinzufügen“-Berechtigung, ohne Neukodierung), in Dateien (Dokumentenauswahl), Share Sheet.
-- Video-Tools (AVFoundation): Komprimierung auf Zielgröße (25/28/30 MB/eigener Wert, gemessene Abweichung, optional 2. Durchgang), Konvertieren (MP4/MOV, H.264/HEVC), Auflösung, Zuschneiden, Zusammenfügen, Ton entfernen/extrahieren, Lautstärke, Seitenverhältnis mit Farbe/Unschärfe, Thumbnail, Safe-Area-Vorschau.
+- Video-Tools (AVFoundation): Komprimierung auf Zielgröße (25/28/30 MB/eigener Wert, gemessene Abweichung, bis zu 3 Korrekturdurchgänge – bei starker Überschreitung zusätzlich mit reduzierter Auflösung), Konvertieren (MP4/MOV, H.264/HEVC), Auflösung, Zuschneiden, Zusammenfügen, Ton entfernen/extrahieren, Lautstärke, Seitenverhältnis mit Farbe/Unschärfe, Thumbnail, Safe-Area-Vorschau.
 - Mac-Media-Service (`Backend/`): FastAPI, Token-Auth, Allowlist/SSRF-Schutz, Job-Queue, TTL-Bereinigung, VP9→H.264, TikTok-OAuth-Token-Tausch; Setup-Skript + launchd.
 
 ## 0.1.0 – Creator Workspace (2026-11-27)
