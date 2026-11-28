@@ -1,6 +1,6 @@
 # Testbericht
 
-Stand: 27.11.2026. Es werden nur Tests als bestanden aufgeführt, die tatsächlich ausgeführt wurden; die Belege sind die
+Stand: 28.11.2026 (letzter vollständiger Lauf: CI-Lauf Nr. 10, Commit `233f004`). Es werden nur Tests als bestanden aufgeführt, die tatsächlich ausgeführt wurden; die Belege sind die
 GitHub-Actions-Läufe des Branches `claude/boketta-creator-studio-ios-oqe0vk` (Workflow `CI`).
 
 ## 1. Automatisierte Tests
@@ -10,7 +10,7 @@ GitHub-Actions-Läufe des Branches `claude/boketta-creator-studio-ios-oqe0vk` (W
 | `CreatorStudioCore` (Swift Package) | Linux, Swift 6.2 (lokal + CI-Container `swift:6.2-noble`) | 39 | ✅ bestanden |
 | `CreatorStudioCore` (Swift Package) | macOS 26, Swift 6.3.3 (CI `macos-26`) | 39 | ✅ bestanden |
 | App-Build (`build-for-testing`, Debug, Simulator) | Xcode 26.6, iOS-26.5-SDK, Ziel iOS 18.0 | – | ✅ erfolgreich |
-| `CreatorStudioTests` (App, Simulator) | iPhone 17 Pro Max Simulator, iOS 26.5 | 15 | ✅ bestanden (u. a. Zielgrößen-Komprimierung 32,8 s) |
+| `CreatorStudioTests` (App, Simulator) | iPhone 17 Pro Max Simulator, iOS 26.5 | 15 | ✅ bestanden (Zielgrößen-Komprimierung real 33–45 s je Lauf) |
 | `Backend/tests` (pytest) | Ubuntu 24.04, Python 3.12, echtes FFmpeg (CI) + lokal Python 3.13 | 40 | ✅ bestanden |
 
 ### Inhalte
@@ -75,5 +75,19 @@ GitHub-Actions-Läufe des Branches `claude/boketta-creator-studio-ios-oqe0vk` (W
 
 ## 4. Sichtprüfung
 
-Die CI erzeugt bei erfolgreichem Testlauf Screenshots (iPhone + iPad, hell + dunkel, DEBUG-Demo-Daten) als Artefakt `screenshots`.
-__SCREENSHOTS__
+Die CI erzeugt bei erfolgreichem Testlauf Screenshots als Artefakt `screenshots`: 12 Module × iPhone 17 Pro Max + iPad Pro ×
+hell/dunkel = 48 Bilder. Sie zeigen ausschließlich DEBUG-Demo-Daten („Demo Red“, „Demo News“, „Demo Insta“) aus einem In-Memory-Speicher.
+Die Module werden per DEBUG-Startargument `-CreatorStudioOpenModule <modul>` geöffnet; leere Startbildschirme werden erkannt und neu aufgenommen.
+
+**Sichtprüfung 28.11.2026 (CI-Läufe 8 und 10) – gefunden und behoben:**
+
+| Befund | Korrektur |
+| --- | --- |
+| Deep-Link-Screenshots zeigten nur den iOS-Dialog „In Creator Studio öffnen?“ | Startargument statt `simctl openurl` |
+| Accountübersicht: Kennzahlen brachen mitten im Wort um („1.52 / 0“, „Follow- / er“) | `ViewThatFits`: Kennzahlen rutschen unter den Namen |
+| iPad-Dashboard: Karten wurden auf die Höhe der Nachbarkarte gestreckt | zwei unabhängige Spalten |
+| Plattform-Symbol am Avatar im Dunkelmodus unsichtbar | feste dunkle Plakette |
+| Badges „Manuell“ / „Lokal angelegt“ abgeschnitten | Badges behalten ihre volle Breite |
+| Abschnitts-Chips (Content/Tools) durch den iOS-26-Kanteneffekt verwaschen | `safeAreaBar` (iOS 26), Fallback `safeAreaInset` (iOS 18) |
+
+Nicht als Fehler gewertet: identische Demo-Werte zweier Accounts ergeben deckungsgleiche Linien im Follower-Diagramm.

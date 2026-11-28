@@ -94,8 +94,14 @@ jobs:
               for module in dashboard calendar posts kanban series prompts analytics downloader mediaLibrary videoTools accounts settings; do
                 xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
                 xcrun simctl launch "$udid" "$BUNDLE" -CreatorStudioDemoData YES -CreatorStudioOpenModule "$module" > /dev/null
-                sleep 7
-                xcrun simctl io "$udid" screenshot "build/screenshots/${prefix}-${appearance}-${module}.png" > /dev/null
+                sleep 6
+                shot="build/screenshots/${prefix}-${appearance}-${module}.png"
+                # A blank launch screen compresses to ~120 KB; real UI is several hundred KB. Retry while blank.
+                for attempt in 1 2 3; do
+                  xcrun simctl io "$udid" screenshot "$shot" > /dev/null
+                  [ "$(stat -f%z "$shot")" -gt 300000 ] && break
+                  sleep 4
+                done
               done
             done
           }
