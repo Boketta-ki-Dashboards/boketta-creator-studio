@@ -30,7 +30,7 @@ struct AccountAvatar: View {
                     .font(.system(size: size * 0.22, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: size * 0.38, height: size * 0.38)
-                    .background(Theme.ink, in: Circle())
+                    .background(Color(red: 0.09, green: 0.11, blue: 0.10), in: Circle())
                     .overlay(Circle().strokeBorder(Color.white, lineWidth: 1))
                     .offset(x: 2, y: 2)
             }
@@ -125,41 +125,43 @@ struct PostCard: View {
     var compact: Bool = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            RoundedRectangle(cornerRadius: 3).fill(Color(hexString: post.account?.colorHex ?? "#8A9A91")).frame(width: 4)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    if let format = post.format {
-                        Image(systemName: format.symbolName).foregroundStyle(Color(hexString: format.colorHex))
-                            .accessibilityLabel(format.name)
-                    }
-                    Text(post.displayTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(compact ? 1 : 2)
-                    Spacer(minLength: 0)
-                    if post.priority.rawValue >= Priority.high.rawValue {
-                        Image(systemName: post.priority.symbolName).font(.caption.bold()).foregroundStyle(Theme.danger)
-                            .accessibilityLabel("Priorität \(post.priority.displayName)")
-                    }
+        // The account colour bar is drawn as background so it always matches the content height.
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                if let format = post.format {
+                    Image(systemName: format.symbolName).foregroundStyle(Color(hexString: format.colorHex))
+                        .accessibilityLabel(format.name)
                 }
-                HStack(spacing: 6) {
-                    if let account = post.account {
-                        Text(account.displayName).font(.caption).foregroundStyle(Theme.sub).lineLimit(1)
-                    }
-                    if showsDate, let date = post.scheduledAt {
-                        Text(date.formatted(.dateTime.day().month(.abbreviated).hour().minute()))
-                            .font(.caption)
-                            .foregroundStyle(post.isOverdue() ? Theme.danger : Theme.sub)
-                    }
+                Text(post.displayTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(compact ? 1 : 2)
+                Spacer(minLength: 0)
+                if post.priority.rawValue >= Priority.high.rawValue {
+                    Image(systemName: post.priority.symbolName).font(.caption.bold()).foregroundStyle(Theme.danger)
+                        .accessibilityLabel("Priorität \(post.priority.displayName)")
                 }
-                if !compact {
-                    HStack(spacing: 6) {
-                        StatusBadge(status: post.status)
-                        if post.isOverdue() { Badge(text: "Überfällig", symbol: "exclamationmark.circle", color: Theme.danger) }
-                        if !(post.media ?? []).isEmpty {
-                            Badge(text: "\(post.media?.count ?? 0)", symbol: "paperclip", color: Theme.sub)
-                        }
+            }
+            HStack(spacing: 6) {
+                if let account = post.account {
+                    Text(account.displayName).font(.caption).foregroundStyle(Theme.sub).lineLimit(1)
+                }
+                if showsDate, let date = post.scheduledAt {
+                    Text(date.formatted(.dateTime.day().month(.abbreviated).hour().minute()))
+                        .font(.caption)
+                        .foregroundStyle(post.isOverdue() ? Theme.danger : Theme.sub)
+                }
+            }
+            if !compact {
+                HStack(spacing: 6) {
+                    StatusBadge(status: post.status)
+                    if post.isOverdue() { Badge(text: "Überfällig", symbol: "exclamationmark.circle", color: Theme.danger) }
+                    if !(post.media ?? []).isEmpty {
+                        Badge(text: "\(post.media?.count ?? 0)", symbol: "paperclip", color: Theme.sub)
                     }
                 }
             }
+        }
+        .padding(.leading, 14)
+        .background(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 3).fill(Color(hexString: post.account?.colorHex ?? "#8A9A91")).frame(width: 4)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

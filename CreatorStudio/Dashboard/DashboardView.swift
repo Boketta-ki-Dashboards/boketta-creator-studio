@@ -37,12 +37,8 @@ struct DashboardView: View {
                     ContentFilterBar(filter: settings.globalFilterBinding, showsFormats: false)
                         .frame(maxWidth: 1100 + Theme.Spacing.page * 2).frame(maxWidth: .infinity)
                 }
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                    ForEach(visibleModules) { module in
-                        moduleView(module.kind)
-                    }
-                }
-                .pageWidth()
+                moduleColumns
+                    .pageWidth()
             }
             .padding(.bottom, 40)
         }
@@ -72,8 +68,26 @@ struct DashboardView: View {
         }
     }
 
-    private var columns: [GridItem] {
-        sizeClass == .regular ? [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)] : [GridItem(.flexible())]
+    /// iPad: two independent columns (no shared row heights, so cards never stretch); iPhone: one column.
+    @ViewBuilder
+    private var moduleColumns: some View {
+        let modules = visibleModules
+        if sizeClass == .regular {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 16) {
+                    ForEach(modules.indices.filter { $0 % 2 == 0 }, id: \.self) { index in moduleView(modules[index].kind) }
+                }
+                .frame(maxWidth: .infinity, alignment: .top)
+                VStack(spacing: 16) {
+                    ForEach(modules.indices.filter { $0 % 2 == 1 }, id: \.self) { index in moduleView(modules[index].kind) }
+                }
+                .frame(maxWidth: .infinity, alignment: .top)
+            }
+        } else {
+            LazyVStack(spacing: 16) {
+                ForEach(modules) { module in moduleView(module.kind) }
+            }
+        }
     }
 
     private var visibleModules: [DashboardModuleConfig] {
@@ -357,23 +371,18 @@ struct AccountSummaryRow: View {
 
     var body: some View {
         let snapshot = account.latestSnapshot
-        HStack(spacing: 12) {
-            AccountAvatar(account: account, size: 44)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(account.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                    if account.connectionKind == .authenticated {
-                        Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Theme.success)
-                            .accessibilityLabel("Offiziell verbunden")
-                    }
-                }
-                FreshnessBadge(freshness: MetricFreshness.evaluate(snapshot))
+        // One row when there is room (iPad, landscape), otherwise metrics move below the name.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                header(snapshot)
+                Spacer(minLength: 8)
+                metrics(snapshot)
             }
-            Spacer(minLength: 4)
-            HStack(spacing: 14) {
-                metric(snapshot?.followers, "Follower")
-                metric(snapshot?.likes, "Likes")
-                metric(snapshot?.videoCount, "Videos")
+            VStack(alignment: .leading, spacing: 10) {
+                header(snapshot)
+                metrics(snapshot)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 56)
             }
         }
         .padding(10)
@@ -381,11 +390,38 @@ struct AccountSummaryRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func header(_ snapshot: AccountMetricSnapshot?) -> some View {
+        HStack(spacing: 12) {
+            AccountAvatar(account: account, size: 44)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(account.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    if account.connectionKind == .authenticated {
+                        Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Theme.success)
+                            .accessibilityLabel("Offiziell verbunden")
+                    }
+                }
+                FreshnessBadge(freshness: MetricFreshness.evaluate(snapshot))
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private func metrics(_ snapshot: AccountMetricSnapshot?) -> some View {
+        HStack(spacing: 18) {
+            metric(snapshot?.followers, "Follower")
+            metric(snapshot?.likes, "Likes")
+            metric(snapshot?.videoCount, "Videos")
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
     private func metric(_ value: Int?, _ label: String) -> some View {
-        VStack(alignment: .trailing, spacing: 1) {
+        VStack(alignment: .leading, spacing: 1) {
             Text(value.map { CoreFormat.compact(Double($0)) } ?? "–").font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Theme.ink)
             Text(label).font(.caption2).foregroundStyle(Theme.micro)
         }
+        .lineLimit(1)
     }
 }
 

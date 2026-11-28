@@ -327,7 +327,7 @@ struct ToolPanel: View {
             .pickerStyle(.segmented)
             TextField("Eigene Zielgröße in MB (optional)", text: $customMB).keyboardType(.decimalPad).bokettaField()
             Picker("Codec", selection: $codec) { ForEach(VideoCodecChoice.allCases, id: \.self) { Text($0.displayName).tag($0) } }
-            Toggle("Bei Überschreitung automatisch zweiten Durchgang", isOn: $secondPass)
+            Toggle("Bei Überschreitung automatisch nachbessern (bis zu 3 Durchgänge)", isOn: $secondPass)
             if let plan = try? CompressionPlanner.plan(durationSeconds: duration, targetBytes: effectiveTargetBytes, sourceBytes: asset.byteSize,
                                                        sourceWidth: asset.pixelWidth ?? 0, sourceHeight: asset.pixelHeight ?? 0, hasAudio: true, codec: codec) {
                 Text("Plan: \(plan.outputWidth)×\(plan.outputHeight) · Video \(CoreFormat.bitrate(plan.videoBitrate)) · Audio \(CoreFormat.bitrate(plan.audioBitrate)) · erwartet ≈ \(CoreFormat.bytes(plan.expectedBytes))")

@@ -7,16 +7,16 @@ GitHub-Actions-Läufe des Branches `claude/boketta-creator-studio-ios-oqe0vk` (W
 
 | Suite | Umgebung | Anzahl | Ergebnis |
 | --- | --- | --- | --- |
-| `CreatorStudioCore` (Swift Package) | Linux, Swift 6.2 (lokal + CI-Container `swift:6.2-noble`) | 38 | ✅ bestanden |
-| `CreatorStudioCore` (Swift Package) | macOS 26, Swift 6.3.3 (CI `macos-26`) | 38 | ✅ bestanden |
+| `CreatorStudioCore` (Swift Package) | Linux, Swift 6.2 (lokal + CI-Container `swift:6.2-noble`) | 39 | ✅ bestanden |
+| `CreatorStudioCore` (Swift Package) | macOS 26, Swift 6.3.3 (CI `macos-26`) | 39 | ✅ bestanden |
 | App-Build (`build-for-testing`, Debug, Simulator) | Xcode 26.6, iOS-26.5-SDK, Ziel iOS 18.0 | – | ✅ erfolgreich |
-| `CreatorStudioTests` (App, Simulator) | iPhone 17 Pro Max Simulator, iOS 26.5 | 15 | __APP_TESTS__ |
+| `CreatorStudioTests` (App, Simulator) | iPhone 17 Pro Max Simulator, iOS 26.5 | 15 | ✅ bestanden (u. a. Zielgrößen-Komprimierung 32,8 s) |
 | `Backend/tests` (pytest) | Ubuntu 24.04, Python 3.12, echtes FFmpeg (CI) + lokal Python 3.13 | 40 | ✅ bestanden |
 
 ### Inhalte
 
-- **Core (38):** Prompt-Ebenen/Priorität/Platzhalter (5), Caption-Zählung/Limits/Hashtags (3), CSV/Zahlen/Import inkl. `Reference/testdaten.csv`-Format (6),
-  ICS (1), Linkerkennung TikTok/Instagram/YouTube/direkt/abgelehnt (4), Zielgrößen-Planung/Evaluierung (4), Slot-Planung (2), Analytics-Mathematik inkl.
+- **Core (39):** Prompt-Ebenen/Priorität/Platzhalter (5), Caption-Zählung/Limits/Hashtags (3), CSV/Zahlen/Import inkl. `Reference/testdaten.csv`-Format (6),
+  ICS (1), Linkerkennung TikTok/Instagram/YouTube/direkt/abgelehnt (4), Zielgrößen-Planung/Evaluierung/Korrekturdurchgang (5), Slot-Planung (2), Analytics-Mathematik inkl.
   Altersbereinigung (3), Filterlogik/Persistenz (1), Plattform-API-Parser TikTok/YouTube/Instagram (5), Mac-Service-Client (4).
 - **App (15):** Abnahme-Workflows auf Datenebene (Accounts über Neustart, Filter, Verschieben, Serie/Prompt-Snapshot, Idee→Beitrag, Statistiken/CSV, Backup-Roundtrip,
   Account-Löschung, Status-Rollen) und echte Medienverarbeitung (Import + SHA-256-Duplikate + fehlende Dateien, Verifikation leerer/gefälschter Dateien,

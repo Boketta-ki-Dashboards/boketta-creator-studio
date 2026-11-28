@@ -91,12 +91,10 @@ jobs:
             xcrun simctl install "$udid" "$APP"
             for appearance in light dark; do
               xcrun simctl ui "$udid" appearance "$appearance"
-              xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
-              xcrun simctl launch "$udid" "$BUNDLE" -CreatorStudioDemoData YES > /dev/null
-              sleep 8
               for module in dashboard calendar posts kanban series prompts analytics downloader mediaLibrary videoTools accounts settings; do
-                xcrun simctl openurl "$udid" "creatorstudio://open/$module" || true
-                sleep 2.5
+                xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
+                xcrun simctl launch "$udid" "$BUNDLE" -CreatorStudioDemoData YES -CreatorStudioOpenModule "$module" > /dev/null
+                sleep 5
                 xcrun simctl io "$udid" screenshot "build/screenshots/${prefix}-${appearance}-${module}.png" > /dev/null
               done
             done

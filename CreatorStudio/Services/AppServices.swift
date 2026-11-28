@@ -57,7 +57,10 @@ final class AppServices {
 
     func didLaunch() async {
         #if DEBUG
-        if Self.isDemoMode { DemoData.seed(context) }
+        if Self.isDemoMode {
+            DemoData.seed(context)
+            if let module = DemoData.initialModule { router.open(module) }
+        }
         #endif
         Seeder.seedIfNeeded(context: context)
         network.start()

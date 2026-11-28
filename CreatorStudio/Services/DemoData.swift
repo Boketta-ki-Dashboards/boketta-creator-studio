@@ -12,6 +12,13 @@ enum DemoData {
         ProcessInfo.processInfo.arguments.contains("-CreatorStudioDemoData")
     }
 
+    /// Screenshot runs: `-CreatorStudioOpenModule calendar` opens a module directly after launch
+    /// (avoids the system confirmation dialog that `simctl openurl` triggers).
+    static var initialModule: AppModule? {
+        guard isRequested, let raw = UserDefaults.standard.string(forKey: "CreatorStudioOpenModule") else { return nil }
+        return AppModule(rawValue: raw)
+    }
+
     static func seed(_ context: ModelContext) {
         Seeder.seedIfNeeded(context: context, includeExampleAccounts: false)
         let formats = (try? context.fetch(FetchDescriptor<ContentFormat>(sortBy: [SortDescriptor(\.sortIndex)]))) ?? []
