@@ -128,12 +128,10 @@ struct ContentHubView: View {
 
     var body: some View {
         @Bindable var router = router
-        VStack(spacing: 0) {
-            SectionSwitcher(sections: sections, selection: $router.contentSection)
-            ModuleView(module: sections.contains(router.contentSection) ? router.contentSection : .posts)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .background(BokettaBackground())
+        ModuleView(module: sections.contains(router.contentSection) ? router.contentSection : .posts)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .topAccessoryBar { SectionSwitcher(sections: sections, selection: $router.contentSection) }
+            .background(BokettaBackground())
     }
 }
 
@@ -143,12 +141,10 @@ struct ToolsHubView: View {
 
     var body: some View {
         @Bindable var router = router
-        VStack(spacing: 0) {
-            SectionSwitcher(sections: sections, selection: $router.toolsSection)
-            ModuleView(module: sections.contains(router.toolsSection) ? router.toolsSection : .downloader)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .background(BokettaBackground())
+        ModuleView(module: sections.contains(router.toolsSection) ? router.toolsSection : .downloader)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .topAccessoryBar { SectionSwitcher(sections: sections, selection: $router.toolsSection) }
+            .background(BokettaBackground())
     }
 }
 
@@ -173,6 +169,7 @@ struct SectionSwitcher: View {
             .padding(.horizontal, Theme.Spacing.page)
             .padding(.vertical, 8)
         }
+        .hidesScrollEdgeEffect()
     }
 }
 
@@ -271,6 +268,29 @@ struct ModelLookup<Model: PersistentModel, Content: View>: View {
         let all = (try? context.fetch(FetchDescriptor<Model>())) ?? []
         return all.first { model in
             (model as? ContentPost)?.id == id || (model as? SocialAccount)?.id == id || (model as? MediaAsset)?.id == id
+        }
+    }
+}
+
+extension View {
+    /// Pins an accessory (e.g. section chips) below the navigation bar. On iOS 26 it joins the bar area,
+    /// so the scroll edge effect sits below it instead of washing it out.
+    @ViewBuilder
+    func topAccessoryBar<Accessory: View>(@ViewBuilder _ accessory: () -> Accessory) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .top, spacing: 0) { accessory() }
+        } else {
+            safeAreaInset(edge: .top, spacing: 0) { accessory().background(.ultraThinMaterial) }
+        }
+    }
+
+    /// Horizontal chip scrollers must not receive the navigation bar's edge blur.
+    @ViewBuilder
+    func hidesScrollEdgeEffect() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            self
         }
     }
 }

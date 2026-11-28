@@ -99,6 +99,7 @@ struct FreshnessBadge: View {
                 Text(date, format: .relative(presentation: .named))
                     .font(.caption2)
                     .foregroundStyle(Theme.micro)
+                    .lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)

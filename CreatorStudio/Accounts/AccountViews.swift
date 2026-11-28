@@ -79,14 +79,12 @@ struct AccountRow: View {
         HStack(spacing: 12) {
             AccountAvatar(account: account, size: 42)
             VStack(alignment: .leading, spacing: 3) {
-                Text(account.displayName).font(.headline).foregroundStyle(Theme.ink)
-                HStack(spacing: 6) {
-                    Text(account.handle.isEmpty ? account.platformName : "\(account.handle) · \(account.platformName)")
-                        .font(.caption).foregroundStyle(Theme.sub)
-                    Badge(text: account.connectionKind.displayName,
-                          symbol: account.connectionKind == .authenticated ? "checkmark.seal" : "iphone",
-                          color: account.connectionKind == .authenticated ? Theme.success : Theme.sub)
-                }
+                Text(account.displayName).font(.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(account.handle.isEmpty ? account.platformName : "\(account.handle) · \(account.platformName)")
+                    .font(.caption).foregroundStyle(Theme.sub).lineLimit(1)
+                Badge(text: account.connectionKind.displayName,
+                      symbol: account.connectionKind == .authenticated ? "checkmark.seal" : "iphone",
+                      color: account.connectionKind == .authenticated ? Theme.success : Theme.sub)
             }
             Spacer()
             if let followers = account.latestSnapshot?.followers {

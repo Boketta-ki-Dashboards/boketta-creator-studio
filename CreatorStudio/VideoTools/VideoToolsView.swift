@@ -79,7 +79,7 @@ struct VideoToolsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "Video-Tools", title: "Weniger Tools.", accent: "Bessere Ergebnisse.",
-                           subtitle: "Native Apple-Frameworks, lokal auf dem iPhone. Originale werden nie überschrieben.")
+                           subtitle: "Native Apple-Frameworks, lokal auf deinem Gerät. Originale werden nie überschrieben.")
                 assetPicker
                 if let asset {
                     toolGrid(for: asset)

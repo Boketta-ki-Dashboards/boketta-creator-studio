@@ -139,6 +139,7 @@ struct Badge: View {
         .foregroundStyle(color)
         .background(color.opacity(0.12), in: Capsule())
         .overlay(Capsule().strokeBorder(color.opacity(0.25)))
+        .fixedSize(horizontal: true, vertical: false) // short labels: never truncate
     }
 }
 
