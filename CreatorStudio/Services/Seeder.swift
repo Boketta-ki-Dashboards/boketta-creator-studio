@@ -50,6 +50,7 @@ enum Seeder {
     /// 0.3: hides unchanged starter templates from the personal library (never deletes anything).
     /// A template counts as unchanged when title and text still equal the shipped starter and it
     /// has at most its initial version – anything the user edited or created stays visible.
+    @MainActor
     static func markUnchangedSampleTemplates(context: ModelContext) {
         let settings = AppSettings.current(in: context)
         guard settings.promptLibraryCleanupVersion < promptCleanupVersion else { return }
@@ -64,6 +65,7 @@ enum Seeder {
     }
 
     /// Adds the starter templates again (marked as examples) – user initiated only.
+    @MainActor
     static func addSampleTemplates(context: ModelContext) {
         let existing = Set(((try? context.fetch(FetchDescriptor<PromptTemplate>())) ?? []).map(\.title))
         for item in starterTemplates where !existing.contains(item.title) {

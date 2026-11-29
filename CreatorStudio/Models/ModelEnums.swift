@@ -226,6 +226,7 @@ enum DownloadProviderKind: String, Codable, CaseIterable {
 
 enum MediaOperationKind: String, Codable, CaseIterable {
     case compress, convert, resize, trim, merge, removeAudio, extractAudio, volume, aspectRatio, thumbnail, exportPhotos, exportFiles
+    case anonymize, stabilize, subtitles
 
     var displayName: String {
         switch self {
@@ -241,6 +242,9 @@ enum MediaOperationKind: String, Codable, CaseIterable {
         case .thumbnail: return "Thumbnail"
         case .exportPhotos: return "Export in Fotos"
         case .exportFiles: return "Export in Dateien"
+        case .anonymize: return "Gesichter anonymisiert"
+        case .stabilize: return "Stabilisiert"
+        case .subtitles: return "Untertitel eingebrannt"
         }
     }
 }

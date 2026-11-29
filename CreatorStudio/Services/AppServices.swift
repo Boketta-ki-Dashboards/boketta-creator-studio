@@ -186,6 +186,9 @@ final class AppServices {
             tiktok.applyShareResult(postID: value("state").flatMap(UUID.init(uuidString:)), errorCode: errorCode, shareState: shareState,
                                     message: value("error_description"), context: context)
             if let id = value("state").flatMap(UUID.init(uuidString:)) { router.sheet = .uploadAssistant(id) }
+        case "today":
+            AppSettings.current(in: context).calendarModeRaw = "day"
+            router.open(.calendar)
         case "new":
             // creatorstudio://new?date=2026-12-01 – used by Shortcuts and widgets.
             let date = value("date").flatMap { ISO8601DateFormatter.dayOnly.date(from: $0) }

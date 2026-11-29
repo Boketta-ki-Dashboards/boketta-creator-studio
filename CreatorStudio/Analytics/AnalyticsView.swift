@@ -38,6 +38,7 @@ struct AnalyticsView: View {
     @Query(sort: \SocialAccount.sortIndex) private var accounts: [SocialAccount]
     @Query private var postSnapshots: [PostMetricSnapshot]
     @Query(filter: #Predicate<ContentPost> { $0.publishedAt != nil }) private var publishedPosts: [ContentPost]
+    @Query private var campaigns: [AdCampaign]
     @State private var range: AnalyticsRange = .month
     @State private var customStart = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
     @State private var customEnd = Date()
@@ -76,6 +77,10 @@ struct AnalyticsView: View {
                     followerChart
                     periodComparison
                     performance
+                    UploadTimeRecommendationsCard(accounts: selectedAccounts, posts: publishedPosts,
+                                                  campaignPostIDs: Set(campaigns.compactMap(\.postID)), ageDays: ageDays)
+                    VideoPerformanceCard(snapshots: postSnapshots.filter { filter.includesAccount($0.account?.id) }, interval: interval)
+                    CampaignsCard(accounts: selectedAccounts)
                     dataManagement
                 }
                 .pageWidth()
