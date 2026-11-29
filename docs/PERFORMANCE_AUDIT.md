@@ -33,10 +33,10 @@ Die Messwerte stammen aus `Version03Tests` (Ausgabe „PERF …“ im CI-Protoko
 
 | Messung | Ergebnis |
 | --- | --- |
-| 300 Tastendrücke auf 40 000-Zeichen-Caption, Editor-Zustand + Zähler (0.3) | __PERF_EDITOR__ |
-| 300 Tastendrücke direkt auf dem SwiftData-Modell + vollständige Analyse (0.2-Weg) | __PERF_DIRECT__ |
-| Speichern einer Caption mit > 40 000 Zeichen | __PERF_SAVE__ |
-| Import von 8 Bildern (1080×1920 JPEG) inkl. SHA-256, Metadaten, Thumbnails | __PERF_IMPORT__ |
+| 300 Tastendrücke auf 40 000-Zeichen-Caption, Editor-Zustand + Zähler (0.3) | **0,052 s** gesamt = **0,17 ms pro Tastendruck** (CI-Lauf 19) |
+| 300 Tastendrücke direkt auf dem SwiftData-Modell + vollständige Analyse (0.2-Weg) | **4,335 s** gesamt = **14,45 ms pro Tastendruck** – rund **85× langsamer**; knapp unter einem 60-Hz-Frame allein für Zählen/Analyse, ohne Neuberechnung der Oberfläche |
+| Speichern einer Caption mit > 40 000 Zeichen | **0,004 s** |
+| Import von 8 Bildern (1080×1920 JPEG) inkl. SHA-256, Metadaten, Thumbnails | **0,17 s** (Simulator; auf dem Gerät abhängig von Bildgröße und Speicher) |
 
 Grenzwerte im Test: < 16 ms pro Tastendruck (ein Bild bei 60 Hz), Speichern < 2 s, Import < 30 s.
 Nicht gemessen (nur auf dem Gerät/mit Instruments sinnvoll): tatsächliche Bildrate beim Tippen, Tastatur- und

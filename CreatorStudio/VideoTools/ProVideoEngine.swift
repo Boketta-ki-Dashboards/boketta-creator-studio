@@ -5,7 +5,6 @@ import CoreImage.CIFilterBuiltins
 import Vision
 import Speech
 import UIKit
-import QuartzCore
 import CreatorStudioCore
 
 // MARK: - Face anonymisation (Apple Vision, fully on device)
@@ -237,47 +236,68 @@ enum VideoStabilizer {
 
 // MARK: - Subtitles burned into the video
 
+/// Burns cues into the frames with the same Core Image pipeline as the other pro tools: every cue
+/// is rendered once (UIKit text drawing) and composited per frame while it is visible.
 enum SubtitleBurner {
+    struct RenderedCue: @unchecked Sendable {
+        var start: Double
+        var end: Double
+        var image: CIImage
+    }
+
+    static func renderCue(_ text: String, frameSize: CGSize, fontScale: Double) -> CIImage? {
+        let fontSize = max(18, frameSize.width * 0.05 * fontScale)
+        let maxWidth = frameSize.width * 0.84
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: fontSize, weight: .bold),
+            .foregroundColor: UIColor.white,
+            .strokeColor: UIColor.black,
+            .strokeWidth: -3,
+            .paragraphStyle: paragraph
+        ]
+        let string = NSAttributedString(string: text, attributes: attributes)
+        let bounds = string.boundingRect(with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
+                                         options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).integral
+        let padding: CGFloat = fontSize * 0.35
+        let size = CGSize(width: maxWidth + padding * 2, height: bounds.height + padding * 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.black.withAlphaComponent(0.35).setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: padding).fill()
+            string.draw(with: CGRect(x: padding, y: padding, width: maxWidth, height: bounds.height),
+                        options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            _ = context
+        }
+        guard let cgImage = image.cgImage else { return nil }
+        // Core Image origin is bottom-left: place the block in the lower third, above TikTok's caption/buttons area.
+        let x = (frameSize.width - size.width) / 2
+        let y = frameSize.height * 0.22
+        return CIImage(cgImage: cgImage).transformed(by: CGAffineTransform(translationX: x, y: y))
+    }
+
     static func export(input: URL, output: URL, cues: [SubtitleCue], fontScale: Double = 1, progress: @escaping ProgressHandler) async throws {
         let asset = AVURLAsset(url: input)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw VideoEngineError.noVideoTrack }
         let (natural, transform) = try await track.load(.naturalSize, .preferredTransform)
         let rotated = natural.applying(transform)
         let size = CGSize(width: abs(rotated.width), height: abs(rotated.height))
-        let composition = try await AVMutableVideoComposition.videoComposition(withPropertiesOf: asset)
-        composition.renderSize = size
-
-        let parent = CALayer()
-        parent.frame = CGRect(origin: .zero, size: size)
-        let videoLayer = CALayer()
-        videoLayer.frame = parent.frame
-        parent.addSublayer(videoLayer)
-        let fontSize = max(18, size.width * 0.05 * fontScale)
-        for cue in cues where cue.end > cue.start {
-            let text = CATextLayer()
-            text.string = NSAttributedString(string: cue.text, attributes: [
-                .font: UIFont.systemFont(ofSize: fontSize, weight: .bold),
-                .foregroundColor: UIColor.white,
-                .strokeColor: UIColor.black,
-                .strokeWidth: -3
-            ])
-            text.alignmentMode = .center
-            text.isWrapped = true
-            text.contentsScale = 2
-            // Above TikTok's bottom UI (caption, buttons): roughly the lower 25–35 % of the frame.
-            text.frame = CGRect(x: size.width * 0.08, y: size.height * 0.22, width: size.width * 0.84, height: fontSize * 3.2)
-            text.opacity = 0
-            let animation = CAKeyframeAnimation(keyPath: "opacity")
-            animation.values = [1, 1]
-            animation.keyTimes = [0, 1]
-            animation.beginTime = AVCoreAnimationBeginTimeAtZero + cue.start
-            animation.duration = cue.end - cue.start
-            animation.isRemovedOnCompletion = false
-            animation.fillMode = .removed
-            text.add(animation, forKey: "visible")
-            parent.addSublayer(text)
+        let rendered: [RenderedCue] = cues.filter { $0.end > $0.start && !$0.text.isEmpty }.compactMap { cue in
+            renderCue(cue.text, frameSize: size, fontScale: fontScale).map { RenderedCue(start: cue.start, end: cue.end, image: $0) }
         }
-        composition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent)
+        guard !rendered.isEmpty else { throw VideoEngineError.unsupported("Keine Untertitel zum Einbrennen.") }
+        let composition = try await AVMutableVideoComposition.videoComposition(with: asset) { request in
+            let time = request.compositionTime.seconds
+            var image = request.sourceImage
+            let extent = image.extent
+            for cue in rendered where time >= cue.start && time < cue.end {
+                image = cue.image.transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY)).composited(over: image)
+            }
+            request.finish(with: image.cropped(to: extent), context: nil)
+        }
         try await VideoEngine.export(asset, preset: AVAssetExportPresetHighestQuality, to: output,
                                      fileType: VideoEngine.preferredFileType(for: output), videoComposition: composition, progress: progress)
     }
