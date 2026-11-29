@@ -44,6 +44,10 @@ final class PromptTemplate {
     var usageCount: Int = 0
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
+    // Schema V2 (0.3): simple library – optional format/category, sample flag.
+    var isSample: Bool = false
+    var formatID: UUID?
+    var categoryID: UUID?
 
     var folder: PromptFolder?
     var account: SocialAccount?

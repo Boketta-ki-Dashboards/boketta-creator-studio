@@ -27,7 +27,7 @@ public enum MediaLinkKind: String, Codable, Sendable, Equatable {
         }
     }
 
-    /// Platform links need the optional Mac media service; direct links work natively.
+    /// Platform links need a media service (cloud or Mac); direct links work natively.
     public var requiresMediaService: Bool {
         switch self {
         case .tiktokVideo, .tiktokPhoto, .tiktokShortLink, .instagramReel, .instagramPost, .youtubeShort, .youtubeVideo: return true

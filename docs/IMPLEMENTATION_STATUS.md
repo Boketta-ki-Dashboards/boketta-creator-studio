@@ -1,4 +1,4 @@
-# Implementierungsstatus (Version 0.2.0)
+# Implementierungsstatus (Version 0.4.0)
 
 Kategorien (wie gefordert):
 
@@ -74,3 +74,49 @@ Ergebnisse der Testläufe: siehe `TEST_REPORT.md`.
 | Gesichtserkennung/Verpixelung, Stabilisierung | ⏳ | Roadmap 0.3 |
 | Originale nie überschreiben | ✅ (Test) | Ausgaben immer neue Dateien |
 | Übernahme sinnvoller HTML-Werkzeuge, Liste übernommen/zurückgestellt | ✅ | `FEATURE_MATRIX.md` |
+
+## Version 0.3 – Connectivity & Workflow
+
+Legende: ✅ umgesetzt und automatisiert getestet · 🟡 umgesetzt, Test nur auf dem Gerät/mit Zugangsdaten möglich · ⏸ zurückgestellt (Begründung)
+
+| Anforderung | Status | Wo |
+| --- | --- | --- |
+| TikTok-Accountanbindung (Login Kit for Web, Worker, mehrere Accounts, Token-Erneuerung) | ✅ Worker + Core · 🟡 echte Anmeldung | `Cloud/connect-worker`, `Connectivity/`, `Services/MetricsService.swift` |
+| Live-Statistiken, Verlauf, Avatar, Veränderung, Pull-to-Refresh, Start/Rückkehr, `BGAppRefreshTask` | ✅ Logik · 🟡 echte Werte | `AppServices`, `DashboardView`, `PlatformSyncService` |
+| Mac-unabhängiger Downloader (Cloud-Container, Provider-Kette, oEmbed) | ✅ Container-Smoke-Test · 🟡 Plattform-Downloads | `Backend/Dockerfile`, `DownloadManager` |
+| Neuer Beitragseditor (Design, 3 Bereiche + Wischen, Entwürfe, Autosave, Speichern-Leiste) | ✅ | `CreatorStudio/Editor/` |
+| Masterprompt (Einfügen, Kopieren, Vollbild, Vorlage, „Weiter in ChatGPT/Claude“) | ✅ | `EditorPanels.swift` |
+| Slideshow-Medien (35 Bilder, Reihenfolge, Drag & Drop, Vollbild, Ersetzen/Entfernen) | ✅ Datenebene · 🟡 Gesten | `PostEditorModel`, `MediaPanel` |
+| Videoeditor-Karte (Dauer, Auflösung, Größe, Format, Ersetzen, Bearbeiten) | ✅ | `VideoMediaCard` |
+| Caption (40k, Limit 4 000 änderbar, Warnung, keine Kürzung, Hashtags im Text) | ✅ | `CaptionPanel`, `CaptionBudget` |
+| Einheitliches Kopieren (Titel, Prompt, Caption, Sprechertext, Vorlagen, Link) | ✅ | `CopyButton`, Listen |
+| Weitere Optionen eingeklappt, nichts entfernt | ✅ | `MoreOptionsCard`, „Alle Details & Verlauf“ |
+| KI-Kennzeichnung + Standards je Account/Format/Serie; Upload-Wünsche | ✅ | `AIDisclosure`, `PublishPreferences` |
+| Share Kit (OpenSDK 2.5) | 🟡 Client-Key + TikTok-Freigabe nötig | `TikTokHandoffService` |
+| Content Posting API Upload (Entwurf) | 🟡 Scope `video.upload` | `TikTokContentPostingAPI`, `TikTokHandoffService` |
+| Upload-Assistent mit Status, Fallback, Bestätigung | ✅ Status · 🟡 Übergabe | `UploadAssistantView` |
+| Prompt Manager vereinfacht, Vorlage ≠ Beitrags-Prompt | ✅ | `PromptLibraryView`, `SimplePromptEditorView` |
+| Kalender (Wischen, Tagesblatt, Schnellerstellung, Editor) | ✅ | `CalendarScreen.swift` |
+| Scrollindikatoren aus, Swipe-Gesten | ✅ (Tab-Swipe bewusst nicht, siehe `UI_AUDIT.md`) | `bokettaScreen()` |
+| Performance-Audit + Maßnahmen | ✅ Messungen in CI | `PERFORMANCE_AUDIT.md` |
+| Migration 0.2 → 0.3 ohne Datenverlust | ✅ | `Schema.swift`, `SchemaV1Frozen.swift` |
+
+## Version 0.4 – Creator Pro Tools
+
+| Anforderung | Status | Wo |
+| --- | --- | --- |
+| Erweiterte Analytics (Empfehlungen, Video-Performance, Vergleiche) | ✅ Mathematik · 🟡 echte Daten | `InsightsViews.swift`, `PostingTimeAdvisor` |
+| Werbekampagnen | ✅ | `AdCampaign`, `CampaignsCard` |
+| Gesichtserkennung + Verpixelung | ✅ Export verändert Datei (Test) · 🟡 Erkennungsqualität echter Gesichter | `FaceAnonymizer` |
+| Videostabilisierung | ✅ gemessene Reduktion (Test) | `VideoStabilizer` |
+| Transkription | 🟡 Spracherkennung braucht Berechtigung auf dem Gerät | `TranscriptionService` |
+| Untertitel (SRT/VTT, einbrennen) | ✅ | `SubtitleBuilder`, `SubtitleBurner` |
+| Medienwerkzeuge erhalten | ✅ (bestehende Tests) | `VideoTools/` |
+| Widgets | ⏸ Extension + App Group (Signierungsrisiko mit kostenlosem Team); Fallback: Kurzbefehle-Widget | `ROADMAP.md` |
+| App Intents / Kurzbefehle | ✅ | `AppIntents.swift` |
+| Share Extension | ⏸ wie Widgets; Fallback: Kurzbefehl im Teilen-Menü + URL-Schema | `ROADMAP.md` |
+| Backup/JSON/CSV/Migrationen | ✅ | `BackupService` |
+| iCloud-Sync | ⏸ vorbereitet (CloudKit-kompatibles Schema), benötigt CloudKit-Container (bezahltes Team) | `INSTALLATION.md` |
+| macOS-Vorbereitung | ✅ Core-Package plattformneutral | `Packages/CreatorStudioCore` |
+| Mehrsprachigkeit | 🟡 String Catalog angelegt, Oberfläche Deutsch | `Resources/Localizable.xcstrings` |
+| Accessibility (VoiceOver-Aktionen, Traits, Dynamic Type, Hell/Dunkel) | ✅ in neuen Ansichten | Editor, Kalender |

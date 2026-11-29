@@ -28,6 +28,10 @@ struct CalendarScreen: View {
     @State private var anchor = Date()
     @State private var exportURL: URL?
     @State private var showsMoveFor: ContentPost?
+    @State private var selectedDay: DaySelection?
+    @State private var swipeDirection: Int = 1
+
+    struct DaySelection: Identifiable { var date: Date; var id: Date { date } }
 
     private var settings: AppSettings? { settingsList.first }
     private var filter: ContentFilter { settings?.globalFilter ?? .all }
@@ -56,10 +60,24 @@ struct CalendarScreen: View {
                     case .week: CalendarWeekView(anchor: anchor, posts: filteredPosts, slots: slots(for: weekInterval(anchor)), colorMode: colorMode,
                                                  calendar: calendar, isWide: sizeClass == .regular) { day in setMode(.day); anchor = day }
                     case .month: CalendarMonthView(anchor: anchor, posts: filteredPosts, colorMode: colorMode, calendar: calendar,
-                                                   slots: slots(for: monthGridInterval(anchor))) { day in setMode(.day); anchor = day }
+                                                   slots: slots(for: monthGridInterval(anchor))) { day in selectedDay = DaySelection(date: day) }
                     case .agenda: CalendarAgendaView(posts: filteredPosts, colorMode: colorMode)
                     }
                 }
+                .id(mode == .agenda ? Date.distantPast : periodKey)
+                .transition(.asymmetric(insertion: .move(edge: swipeDirection > 0 ? .trailing : .leading).combined(with: .opacity),
+                                        removal: .opacity))
+                // Horizontal swipe = previous/next period. Requires a clearly horizontal movement so
+                // vertical scrolling and drag-and-drop of posts keep working.
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 24)
+                        .onEnded { value in
+                            guard mode != .agenda else { return }
+                            let dx = value.translation.width, dy = value.translation.height
+                            guard abs(dx) > 70, abs(dx) > abs(dy) * 1.8 else { return }
+                            step(dx < 0 ? 1 : -1)
+                        }
+                )
                 .pageWidth()
                 legend.pageWidth()
             }
@@ -88,6 +106,26 @@ struct CalendarScreen: View {
         }
         .sheet(item: Binding(get: { exportURL.map(ShareItem.init) }, set: { exportURL = $0?.url })) { item in
             ShareSheet(items: [item.url])
+        }
+        .sheet(item: $selectedDay) { selection in
+            CalendarDaySheet(day: selection.date, posts: filteredPosts, slots: slots(for: dayInterval(selection.date)),
+                             colorMode: colorMode, calendar: calendar,
+                             defaultAccountID: filter.accountIDs.count == 1 ? filter.accountIDs.first : nil) {
+                selectedDay = nil
+                setMode(.day)
+                anchor = selection.date
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// Identity of the visible period – drives the slide transition when swiping.
+    private var periodKey: Date {
+        switch mode {
+        case .day: return dayInterval(anchor).start
+        case .week: return weekInterval(anchor).start
+        default: return calendar.dateInterval(of: .month, for: anchor)?.start ?? anchor
         }
     }
 
@@ -137,7 +175,10 @@ struct CalendarScreen: View {
 
     private func step(_ direction: Int) {
         let component: Calendar.Component = mode == .day ? .day : mode == .week ? .weekOfYear : .month
-        anchor = calendar.date(byAdding: component, value: direction, to: anchor) ?? anchor
+        swipeDirection = direction
+        withAnimation(.snappy(duration: 0.28)) {
+            anchor = calendar.date(byAdding: component, value: direction, to: anchor) ?? anchor
+        }
         Haptics.selection()
     }
 
@@ -579,6 +620,87 @@ struct CalendarAgendaView: View {
             if overdue.isEmpty && upcoming.isEmpty && unplanned.isEmpty {
                 EmptyStateView(symbol: "calendar", title: "Keine Beiträge", message: "Für den aktuellen Filter gibt es keine offenen Beiträge.")
             }
+        }
+    }
+}
+
+
+// MARK: - Day sheet (month tap)
+
+/// All posts of one day plus quick creation with the date pre-filled. Uses its own navigation
+/// stack, so the editor opens inside the sheet – no second sheet on top.
+struct CalendarDaySheet: View {
+    var day: Date
+    var posts: [ContentPost]
+    var slots: [PlanningSlot]
+    var colorMode: CalendarColorMode
+    var calendar: Calendar
+    var defaultAccountID: UUID?
+    var openDayView: () -> Void
+    @State private var path = NavigationPath()
+    @State private var newPostDate: NewPostRoute?
+
+    struct NewPostRoute: Hashable { var date: Date; var accountID: UUID? }
+
+    private var dayPosts: [ContentPost] {
+        posts.filter { $0.scheduledAt.map { calendar.isDate($0, inSameDayAs: day) } ?? false }
+            .sorted { ($0.scheduledAt ?? .distantPast) < ($1.scheduledAt ?? .distantPast) }
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button {
+                        path.append(NewPostRoute(date: calendar.startOfDay(for: day), accountID: defaultAccountID))
+                    } label: {
+                        Label("Neuer Beitrag an diesem Tag", systemImage: "plus.circle.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.boketta(.primary, fullWidth: true))
+                    ForEach(slots.filter { $0.state == .free }, id: \.id) { slot in
+                        Button {
+                            path.append(NewPostRoute(date: slot.date, accountID: slot.accountID))
+                        } label: {
+                            HStack {
+                                Image(systemName: "clock.badge.questionmark").foregroundStyle(Theme.warning)
+                                Text("Freies Zeitfenster \(slot.date.formatted(date: .omitted, time: .shortened))").font(.subheadline)
+                                Spacer()
+                                Image(systemName: "plus").foregroundStyle(Theme.mint)
+                            }
+                            .padding(12)
+                            .background(Theme.fieldBackground, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if dayPosts.isEmpty {
+                        Text("Für diesen Tag ist noch nichts geplant.").font(.footnote).foregroundStyle(Theme.sub)
+                    }
+                    ForEach(dayPosts) { post in
+                        NavigationLink(value: post) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PostCard(post: post)
+                                CompletenessChips(completeness: post.completeness)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding()
+            }
+            .scrollIndicators(.hidden)
+            .background(BokettaBackground())
+            .navigationTitle(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Tagesansicht", action: openDayView)
+                }
+            }
+            .navigationDestination(for: ContentPost.self) { PostEditorView(post: $0, presentedAsSheet: false) }
+            .navigationDestination(for: NewPostRoute.self) { route in
+                PostEditorView(post: nil, initialDate: route.date, accountID: route.accountID, presentedAsSheet: false)
+            }
+            .navigationDestination(for: MediaAsset.self) { MediaDetailView(asset: $0) }
         }
     }
 }

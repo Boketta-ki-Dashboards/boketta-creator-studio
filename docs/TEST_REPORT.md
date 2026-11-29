@@ -1,93 +1,111 @@
-# Testbericht
+# Testbericht – Version 0.3 / 0.4
 
-Stand: 28.11.2026 (letzter vollständiger Lauf: CI-Lauf Nr. 10, Commit `233f004`). Es werden nur Tests als bestanden aufgeführt, die tatsächlich ausgeführt wurden; die Belege sind die
-GitHub-Actions-Läufe des Branches `claude/boketta-creator-studio-ios-oqe0vk` (Workflow `CI`).
+Stand: 29.11.2026. Aufgeführt wird nur, was tatsächlich ausgeführt wurde. Belege: GitHub-Actions-Läufe des Branches
+`claude/creator-studio-v0.3-v0.4` (Workflow `CI`). Die endgültige Lauf-Nummer steht im Pull Request.
+Basis 0.2 (CI-Lauf 11, Commit `c1a8ac0`) war vollständig grün.
 
-## 1. Automatisierte Tests
+## 1. Automatisierte Suites
 
 | Suite | Umgebung | Anzahl | Ergebnis |
 | --- | --- | --- | --- |
-| `CreatorStudioCore` (Swift Package) | Linux, Swift 6.2 (lokal + CI-Container `swift:6.2-noble`) | 39 | ✅ bestanden |
-| `CreatorStudioCore` (Swift Package) | macOS 26, Swift 6.3.3 (CI `macos-26`) | 39 | ✅ bestanden |
-| App-Build (`build-for-testing`, Debug, Simulator) | Xcode 26.6, iOS-26.5-SDK, Ziel iOS 18.0 | – | ✅ erfolgreich |
-| `CreatorStudioTests` (App, Simulator) | iPhone 17 Pro Max Simulator, iOS 26.5 | 15 | ✅ bestanden (Zielgrößen-Komprimierung real 33–45 s je Lauf) |
-| `Backend/tests` (pytest) | Ubuntu 24.04, Python 3.12, echtes FFmpeg (CI) + lokal Python 3.13 | 40 | ✅ bestanden |
+| `CreatorStudioCore` (Swift Package) | Linux Swift 6.2 (lokal + CI-Container) und macOS 26 / Swift 6.3.3 | 64 (39 + 25 neu) | ✅ bestanden |
+| `Cloud/connect-worker` (Node 22, `node:test`) | Ubuntu 24.04 + lokal | 8 | ✅ bestanden |
+| `Backend/tests` (pytest, echtes FFmpeg) | Ubuntu 24.04, Python 3.12 + lokal 3.13 | 43 (40 + 3 neu) | ✅ bestanden |
+| Media-Service-Container | Docker-Build, Start im Cloud-Modus, `/healthz`, 401 ohne Token, FFmpeg/yt-dlp/Deno vorhanden, Abbruch bei kurzem Token | Smoke-Test | ✅ bestanden |
+| App-Build (`build-for-testing`) | Xcode 26.6, iOS-26.5-SDK, Ziel iOS 18.0, inkl. TikTok OpenSDK 2.5 (SPM) | – | ✅ erfolgreich |
+| `CreatorStudioTests` | iPhone-17-Pro-Max-Simulator, iOS 26.5 | 29 (15 bestehende + 14 neu) | ✅ 29/29 bestanden (Lauf 20) |
 
-### Inhalte
+### Neue App-Tests (0.3/0.4) mit Messwerten aus CI-Lauf 19 und 20
 
-- **Core (39):** Prompt-Ebenen/Priorität/Platzhalter (5), Caption-Zählung/Limits/Hashtags (3), CSV/Zahlen/Import inkl. `Reference/testdaten.csv`-Format (6),
-  ICS (1), Linkerkennung TikTok/Instagram/YouTube/direkt/abgelehnt (4), Zielgrößen-Planung/Evaluierung/Korrekturdurchgang (5), Slot-Planung (2), Analytics-Mathematik inkl.
-  Altersbereinigung (3), Filterlogik/Persistenz (1), Plattform-API-Parser TikTok/YouTube/Instagram (5), Mac-Service-Client (4).
-- **App (15):** Abnahme-Workflows auf Datenebene (Accounts über Neustart, Filter, Verschieben, Serie/Prompt-Snapshot, Idee→Beitrag, Statistiken/CSV, Backup-Roundtrip,
-  Account-Löschung, Status-Rollen) und echte Medienverarbeitung (Import + SHA-256-Duplikate + fehlende Dateien, Verifikation leerer/gefälschter Dateien,
-  **Komprimierung eines real erzeugten H.264-Videos auf 2 MB mit Messung**, Zuschneiden, Auflösung, 9:16-Komposition, Thumbnail, Audio-Fehlerpfad,
-  Downloader-Fehlerpfade ohne Service/mit Playlist).
-- **Backend (40):** URL-Allowlist/SSRF (23 Fälle), Konfigurationsprüfung (öffentliche IPs/0.0.0.0/kurzes Token), Formatauswahl ohne Hochskalierung,
-  Auth (401), Analyse-Fehler, Job-Lebenszyklus mit Datei-Abruf und Löschung, Validierung, Abbruch, TikTok-OAuth (gemockt, Einmal-Übergabe),
-  echte FFmpeg/ffprobe-Verifikation und VP9→H.264-Umwandlung.
+Zwei Werte = Lauf 19 / Lauf 20 (gleicher Code für diese Tests; die Streuung zeigt die Messungenauigkeit des Simulators).
 
-### Nicht automatisiert getestet (ehrlich ausgewiesen)
-
-- Bedienung der SwiftUI-Oberflächen (Tippen, Drag & Drop, Sheets) – keine UI-Tests in dieser Runde; Screenshots aus dem Simulator dienen als Sichtprüfung.
-- Lokale Mitteilungen, Fotos-Export, Dateien-Export (erfordern Berechtigungsdialoge auf dem Gerät).
-- Netzwerk-Downloads der nativen Engine gegen echte Server; Mac-Service gegen echte Plattformen (siehe Abschnitt 3).
-- Offizielle APIs mit echten Zugangsdaten (YouTube-Key, Instagram-Token, TikTok-App).
-
-## 2. Abnahmetests 01–22
-
-| Test | Automatisiert (Datenebene) | Manuell auf dem iPhone durchzuführen |
-| --- | --- | --- |
-| 01 Drei Accounts erstellen, gestalten, nach Neustart anzeigen | `testAccountsPersistAcrossRestartWithCustomAppearance` | Mehr → Accounts → „+“ ×3, Farbe/Symbol wählen, App beenden, neu starten |
-| 02 Mehrere Beiträge für Accounts/Formate | `testCalendarFilteringByAccountsAndFormats` | Neuer Beitrag ×n mit verschiedenen Accounts/Formaten |
-| 03 Alle Beiträge im Kalender | dto. (`ContentFilter.all`) | Kalender → „Alle Accounts“ |
-| 04 Nur ein Account | dto. (`showOnly`) | Account-Chip lange drücken → „Nur dieser Account“ |
-| 05 Mehrere Accounts + Format | dto. | Zwei Account-Chips + Format-Chip |
-| 06 Accountfarben/Formatsymbole ändern und speichern | `testAccountsPersist…` (Farbe/Symbol) | Einstellungen → Content-Formate → Symbol; Account → Bearbeiten → Farbe |
-| 07 Beitrag verschieben + Erinnerung | `testMovePostKeepsTimeAndSetsReminder` | Kalender Woche: Beitrag auf anderen Tag ziehen; Beitrag → Erinnerung wählen, Mitteilungen erlauben |
-| 08 Serie mit Standard-Prompt-Vorlage | `testSeriesEpisodePromptSnapshotIsImmutable` | Content → Serien → „+“, Vorlage hinzufügen, Stern = Standard |
-| 09 Neue Folge + Masterprompt | dto. | Serie → „Folge anlegen & Prompt bauen“ → Kopieren → „Beim Beitrag speichern“ |
-| 10 Vorlage ändern, alte Prompts unverändert | dto. (Version 2, Snapshot v1 unverändert) | Vorlage bearbeiten → Beitrag → „Gespeicherte Prompts“ prüfen |
-| 11 Idee → Beitrag | `testIdeaConversion` | Ideen → nach rechts wischen „Beitrag“ |
-| 12 Statistiken im Dashboard + Analytics | `testMetricsManualAndCSV` | Account → „Werte erfassen“ ×2 (verschiedene Tage) → Dashboard/Analytics |
-| 13 Autorisierten Medienlink analysieren | Fehlerpfade: `testDownloaderReportsUnsupportedAndMissingService`; Service-Analyse: `test_analyze_returns_real_formats` (gemockter Extraktor) | Mac-Service einrichten, eigenen Link einfügen → „Medieninformationen abrufen“ |
-| 14 Reale Qualitätsstufen | `test_only_real_heights_offered_and_best_first` | Liste mit Codec/Größe prüfen |
-| 15 Tatsächliche Datei herunterladen | Service-Job-Lebenszyklus (Fake-Downloader) | Download starten, Verlauf „Fertig“ |
-| 16 In Medienbibliothek anzeigen + Beitrag zuordnen | `testImportDetectsDuplicatesAndKeepsRelativePaths` | Datei anzeigen → Zuordnung → Beitrag |
-| 17 In Fotos exportieren | – | Medium → „In Fotos“, Berechtigung „Hinzufügen“ |
-| 18 In Dateien exportieren | – | Medium → „In Dateien“ |
-| 19 Video auf Zielgröße komprimieren | `testCompressToTargetSizeProducesVerifiedSmallerFile` | Video-Tools → Komprimieren 25 MB |
-| 20 Echte Medienbearbeitung + Prüfung | `testTrimResizeAndAspectRatio` | Video-Tools → Zuschneiden/9:16 |
-| 21 Fehler: Download, Netzwerk, Provider | App- + Backend-Fehlerpfadtests | Flugmodus; Mac ausschalten → Statusanzeige |
-| 22 Plattformunterstützung getrennt prüfen | siehe Abschnitt 3 | mit eigenen Videos |
-
-## 3. Plattformunterstützung (TEST 22)
-
-| Plattform | Linktypen | Analyse/Formate | Download | Ergebnis in dieser Runde |
-| --- | --- | --- | --- | --- |
-| TikTok | `/@user/video/<id>`, `/photo/<id>`, `vm.`/`vt.`-Kurzlinks | yt-dlp-Extraktor `TikTok` | MP4 (H.264), Audio M4A/MP3 | Nicht live getestet (kein eigenes Testvideo/Account-Zugang in der Cloud-Umgebung) |
-| Instagram | `/reel/<code>`, `/p/<code>`, `/tv/<code>` | `Instagram` | MP4, Audio | Nicht live getestet; öffentliche Reels erfordern teils Anmeldung → wird abgelehnt statt umgangen |
-| YouTube | `watch?v=`, `youtu.be/`, `/shorts/`, `/live/` | `Youtube` (+ Deno/yt-dlp-ejs) | bis zur Quellauflösung; VP9/AV1 → H.264 | Versuch mit CC-BY-Testvideo „Big Buck Bunny“ (Blender Foundation) aus der Cloud-Umgebung: **von YouTube mit Bot-Prüfung blockiert** (Rechenzentrums-IP). Der Dienst meldet das korrekt und umgeht es nicht. |
-| Direkte Dateien | http(s) mit Medien-Inhaltstyp | HEAD (Typ/Größe) | Original | Native Engine; Verifikation getestet, Netzdownload manuell zu prüfen |
-
-**Protokoll für den eigenen Mac (TEST 22):** je Plattform ein eigenes, öffentliches Video verwenden →
-`curl -H "Authorization: Bearer $TOKEN" -X POST http://<mac>:8787/v1/analyze -d '{"url":"…"}' -H 'Content-Type: application/json'`
-→ Formate notieren → in der App herunterladen → Ergebnis (Auflösung, Codec, Größe, Prüfung) hier eintragen.
-
-## 4. Sichtprüfung
-
-Die CI erzeugt bei erfolgreichem Testlauf Screenshots als Artefakt `screenshots`: 12 Module × iPhone 17 Pro Max + iPad Pro ×
-hell/dunkel = 48 Bilder. Sie zeigen ausschließlich DEBUG-Demo-Daten („Demo Red“, „Demo News“, „Demo Insta“) aus einem In-Memory-Speicher.
-Die Module werden per DEBUG-Startargument `-CreatorStudioOpenModule <modul>` geöffnet; leere Startbildschirme werden erkannt und neu aufgenommen.
-
-**Sichtprüfung 28.11.2026 (CI-Läufe 8 und 10) – gefunden und behoben:**
-
-| Befund | Korrektur |
+| Test | Ergebnis |
 | --- | --- |
-| Deep-Link-Screenshots zeigten nur den iOS-Dialog „In Creator Studio öffnen?“ | Startargument statt `simctl openurl` |
-| Accountübersicht: Kennzahlen brachen mitten im Wort um („1.52 / 0“, „Follow- / er“) | `ViewThatFits`: Kennzahlen rutschen unter den Namen |
-| iPad-Dashboard: Karten wurden auf die Höhe der Nachbarkarte gestreckt | zwei unabhängige Spalten |
-| Plattform-Symbol am Avatar im Dunkelmodus unsichtbar | feste dunkle Plakette |
-| Badges „Manuell“ / „Lokal angelegt“ abgeschnitten | Badges behalten ihre volle Breite |
-| Abschnitts-Chips (Content/Tools) durch den iOS-26-Kanteneffekt verwaschen | `safeAreaBar` (iOS 26), Fallback `safeAreaInset` (iOS 18) |
+| `testV1StoreMigratesToV2WithoutDataLoss` – echte Datenbankdatei mit eingefrorenem 0.2-Schema → 0.3 | ✅ 4,8 s / 5,1 s |
+| `testPromptOnlyPostIsSavedAndScheduledWithoutTitle` | ✅ |
+| `testEightSlidesImportedInOrderAndReorderPersists` – 8 × 1080×1920-JPEG | ✅ Import 0,17 s / 0,14 s |
+| `testVideoAndCaptionOnFirstCreation` – echtes H.264-Video | ✅ |
+| `testLongCaptionRoundTripAndTypingCost` – > 40 000 Zeichen | ✅ Speichern 0,004 s / 0,008 s; 0,17 / 0,20 ms pro Tastendruck (0.2-Weg: 14,45 / 14,82 ms) |
+| `testSimpleTemplateAndImmutablePostPrompt` | ✅ |
+| `testUnchangedStarterTemplatesAreHiddenNotDeleted` | ✅ |
+| `testAIDisclosureAndHandoffStates` | ✅ |
+| `testHandoffValidationRules` | ✅ |
+| `testBackupRoundTripKeepsVersion03Fields` | ✅ |
+| `testStatisticsSnapshotsAreDeduplicatedButHistoryKept` | ✅ |
+| `testFaceAnonymizationPixelatesRegionInExportedVideo` | ✅ Detail im Bereich 85,6 → 3,4 / 84,6 → 3,5; außerhalb 86,5 / 86,9 |
+| `testStabilizationReducesMeasuredJitter` | ✅ Bewegung 22,9 → 0,8 px/Bild (beide Läufe) |
+| `testSubtitleBurnInChangesFrames` | Lauf 19: Absturz der Core-Animation-Variante im Simulator → auf Core-Image-Compositing umgestellt. Lauf 20: ✅ Detail im Textbereich 0,0 → 3,1 (Text sichtbar eingebrannt), SRT-Zeitformat korrekt |
 
-Nicht als Fehler gewertet: identische Demo-Werte zweier Accounts ergeben deckungsgleiche Linien im Follower-Diagramm.
+## 2. Abnahmetests 01–30
+
+Legende: ✅ automatisiert bestanden · 🟡 automatisiert auf Datenebene, Bedienung auf dem iPhone ausstehend ·
+⏳ manueller Abnahmetest ausstehend (braucht dein iPhone, Zugangsdaten oder Plattformfreigaben)
+
+| Test | Status | Nachweis / Durchführung auf dem iPhone |
+| --- | --- | --- |
+| 01 Daten bleiben nach dem Update | ✅ / ⏳ | Migrationstest; vor dem Update Backup, dann über Xcode installieren (nicht löschen) |
+| 02 Mehrere TikTok-Accounts unabhängig autorisierbar | ⏳ | Worker + TikTok-App einrichten, „TikTok-Account verbinden“ ×2 (Logik: Worker-Tests, Duplikat-Schutz im Code) |
+| 03 Follower/Likes/Beitragsdaten über offizielle Schnittstelle | ⏳ | nach 02: Dashboard herunterziehen; Parser mit TikTok-Beispielantworten getestet |
+| 04 TikTok-Verbindung ohne MacBook | ⏳ | Mac aus, App öffnen, aktualisieren |
+| 05 Medienlink ohne MacBook herunterladen | ⏳ | Cloud-Media-Service einrichten (Container-Smoke-Test ✅), eigenen TikTok-Link laden |
+| 06 Fehlende Plattformunterstützung verständlich | ✅ / 🟡 | Downloader-Fehlerpfad-Test, Statuszeile; Instagram/YouTube aus der Cloud zeigen die Plattformablehnung |
+| 07 Beitrag nur mit Masterprompt speichern und einplanen | ✅ | Kalender-Tag → „Neuer Beitrag an diesem Tag“ → Prompt einfügen → Speichern |
+| 08 Acht Slideshow-Bilder ohne Caption | ✅ | Editor → Medien → Fotos (8 auswählen) |
+| 09 Reihenfolge ändern und dauerhaft speichern | ✅ / 🟡 | Drag & Drop im Raster, App neu starten |
+| 10 Video + Caption beim Erstellen | ✅ | |
+| 11 Editor im Boketta-Design statt Formular | 🟡 | Screenshots (Artefakt `screenshots`: `*-editor`, `*-newpost`) |
+| 12 Bereichswechsel ohne Datenverlust | ✅ / 🟡 | Wischen zwischen Masterprompt/Medien/Caption |
+| 13 Caption ≥ 40 000 Zeichen | ✅ | |
+| 14 TikTok-Planungslimit angezeigt | ✅ / 🟡 | Zähler + Fortschritt; Limit in Einstellungen → Verbindungen ändern |
+| 15 Masterprompt/Titel/Caption mit einem Tipp kopieren | 🟡 | Kopierknöpfe oben rechts |
+| 16 Eigene Vorlage ohne Variablen | ✅ | Prompts → „+“ → Name + Text |
+| 17 Vorlagenänderung ändert keine Beitrags-Prompts | ✅ | |
+| 18 Einzelnes Video über offizielle Integration an TikTok | ⏳ | Share Kit einrichten (`TIKTOK_SHARE_KIT.md`) oder manueller Weg |
+| 19 Slideshow in gespeicherter Reihenfolge übergeben | ✅ Regeln / ⏳ | Reihenfolge der Photos-Identifier = Beitragsreihenfolge; Prüfung in TikTok |
+| 20 KI-Kennzeichnung gespeichert und im Upload angezeigt | ✅ | |
+| 21 Übergabe ≠ Veröffentlichung | ✅ | |
+| 22 Kalenderfilter und Farben weiterhin | ✅ | bestehende Tests `testCalendarFilteringByAccountsAndFormats` |
+| 23 Horizontale Wischgesten zuverlässig | ⏳ | Kalender, Editor, Slide-Vorschau |
+| 24 Keine störenden Scrollindikatoren | 🟡 | Screenshots |
+| 25 Editor bei langen Texten und vielen Bildern bedienbar | ✅ Messung / ⏳ Gerät | 0,17–0,20 ms/Tastendruck im Simulator |
+| 26 Bestehende Medienwerkzeuge funktionieren | ✅ | `MediaTests` (Komprimierung, Schnitt, 9:16, Thumbnail …) |
+| 27 Verpixelung verändert die exportierte Datei | ✅ | |
+| 28 Untertitel/Transkription | ✅ Untertitel eingebrannt + SRT / ⏳ Transkription | Spracherkennung braucht die Berechtigung auf dem Gerät |
+| 29 Bauen und auf dem iPhone installieren | ✅ Build / ⏳ Installation | `INSTALLATION.md` |
+| 30 Alle automatisierten Tests ausgeführt | ✅ | Abschnitt 1 und 4 |
+
+## 3. Ehrlich ausgewiesene Grenzen
+
+- Keine echten Zugangsdaten in der Testumgebung: TikTok-Anmeldung, Live-Statistiken, Share Kit, Entwurfs-Upload und
+  Cloud-Downloads gegen echte Plattformen sind **nicht** getestet (Tabellenzeilen ⏳).
+- YouTube/Instagram aus Rechenzentren werden häufig gesperrt – dokumentiert in `CLOUD_DEPLOYMENT.md`.
+- UI-Bedienung (Gesten, Tastatur, Sheets) ist nicht automatisiert; Screenshots dienen als Sichtprüfung.
+- Gesichtserkennung wurde mit synthetischen Bildern geprüft (kein Gesicht → keine Spur; manueller Bereich wird
+  verpixelt). Die Erkennungsqualität echter Gesichter muss am eigenen Material geprüft werden.
+
+## 4. Abschlusslauf
+
+Lauf **20** (Commit `14c72ad`, https://github.com/Boketta-ki-Dashboards/boketta-creator-studio/actions/runs/46268222399) – alle
+fünf Jobs ✅:
+
+| Job | Dauer | Ergebnis |
+| --- | --- | --- |
+| Core package (Linux, Swift 6.2) | 50 s | ✅ 64 Tests |
+| Boketta Connect worker (Node 22) | 14 s | ✅ 8 Tests |
+| Media service (Python 3.12, FFmpeg) | 1 min 9 s | ✅ 43 Tests |
+| Media service container (Docker) | 44 s | ✅ Build + Smoke-Test |
+| iOS app (Xcode 26.6, macOS 26) | 35 min 40 s | ✅ Projekt-Generator aktuell, Core-Tests macOS, `build-for-testing`, **29/29 App-Tests** in 74,7 s, 60 Screenshots (iPhone + iPad, hell + dunkel, 15 Bereiche) |
+
+Bekannte Hinweise im Protokoll (kein Fehler der App): SQLite meldet beim Aufräumen des bestehenden Tests
+`testBackupRoundTrip` „vnode unlinked while in use“ – der Test löscht seine temporäre Datenbank, während der Container
+noch offen ist. Build-Warnungen stammen aus dem unveränderten 0.2-Videomodul (veraltete `AVAssetExportSession`-API,
+Sendable-Hinweise); sie sind dokumentiert, aber nicht Teil dieses Updates.
+
+Sichtprüfung der Screenshots aus Lauf 20 und daraus folgende Korrekturen (Commit nach Lauf 20):
+
+- Editor-Kopf auf dem iPhone: Status-Chips wurden abgeschnitten („Gepl…“, „I…“) → Status rutscht bei Platzmangel in
+  eine eigene Zeile, Chips werden nicht mehr gekürzt.
+- iPad: Editor und Upload-Assistent öffneten als kleines Formularblatt → jetzt seitengroßes Blatt (`.page`).
+- Dashboard-Schnellaktion „Statistik erfass…“ abgeschnitten → „Statistiken“.
+
+Diese Korrekturen wurden von einem weiteren CI-Lauf geprüft; dessen Nummer und Ergebnis stehen im Pull Request.

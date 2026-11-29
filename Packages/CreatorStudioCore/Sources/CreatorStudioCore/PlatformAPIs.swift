@@ -18,6 +18,9 @@ public struct PlatformAccountStats: Equatable, Sendable {
     public var fetchedAt: Date
     /// Fields the API did not deliver (missing scope, hidden counter …).
     public var unavailableFields: [String]
+    public var bio: String? = nil
+    public var isVerified: Bool? = nil
+    public var profileURL: URL? = nil
 }
 
 public struct PlatformPostStats: Equatable, Sendable {
@@ -30,6 +33,10 @@ public struct PlatformPostStats: Equatable, Sendable {
     public var comments: Int?
     public var shares: Int?
     public var durationSeconds: Double?
+    public var coverURL: URL? = nil
+    public var description: String? = nil
+    /// TikTok's own AI-generated-content flag as returned by the Display API (nil = not delivered).
+    public var isAIGC: Bool? = nil
 }
 
 public enum PlatformAPIError: Error, Equatable, LocalizedError {
@@ -53,16 +60,26 @@ public enum PlatformAPIError: Error, Equatable, LocalizedError {
 // MARK: - TikTok Display API v2
 
 public enum TikTokDisplayAPI {
-    public static let userInfoFields = ["open_id", "union_id", "avatar_url", "display_name", "username", "bio_description",
-                                        "profile_deep_link", "is_verified", "follower_count", "following_count",
-                                        "likes_count", "video_count"]
-    public static let videoFields = ["id", "title", "create_time", "cover_image_url", "share_url", "duration",
-                                     "view_count", "like_count", "comment_count", "share_count"]
-    public static let requiredScopes = ["user.info.basic", "user.info.profile", "user.info.stats", "video.list"]
+    public static let basicFields = ["open_id", "union_id", "avatar_url", "avatar_large_url", "display_name"]
+    public static let profileFields = ["username", "bio_description", "profile_deep_link", "is_verified"]
+    public static let statsFields = ["follower_count", "following_count", "likes_count", "video_count"]
+    public static let userInfoFields = basicFields + profileFields + statsFields
+    public static let videoFields = ["id", "title", "video_description", "create_time", "cover_image_url", "share_url", "duration",
+                                     "view_count", "like_count", "comment_count", "share_count", "is_aigc"]
+    public static let requiredScopes = TikTokScope.statistics.map(\.rawValue)
 
-    public static func userInfoRequest(accessToken: String) -> URLRequest {
+    /// Only requests fields covered by the granted scopes (asking for more makes TikTok reject the call).
+    public static func fields(forGrantedScopes scopes: [String]) -> [String] {
+        guard !scopes.isEmpty else { return userInfoFields }
+        var fields = basicFields
+        if scopes.contains(TikTokScope.profile.rawValue) { fields += profileFields }
+        if scopes.contains(TikTokScope.stats.rawValue) { fields += statsFields }
+        return fields
+    }
+
+    public static func userInfoRequest(accessToken: String, grantedScopes: [String] = []) -> URLRequest {
         var components = URLComponents(string: "https://open.tiktokapis.com/v2/user/info/")!
-        components.queryItems = [URLQueryItem(name: "fields", value: userInfoFields.joined(separator: ","))]
+        components.queryItems = [URLQueryItem(name: "fields", value: fields(forGrantedScopes: grantedScopes).joined(separator: ","))]
         var request = URLRequest(url: components.url!)
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         return request
@@ -87,8 +104,12 @@ public enum TikTokDisplayAPI {
         struct User: Decodable {
             var open_id: String?
             var avatar_url: String?
+            var avatar_large_url: String?
             var display_name: String?
             var username: String?
+            var bio_description: String?
+            var profile_deep_link: String?
+            var is_verified: Bool?
             var follower_count: Int?
             var following_count: Int?
             var likes_count: Int?
@@ -102,7 +123,10 @@ public enum TikTokDisplayAPI {
         struct Video: Decodable {
             var id: String
             var title: String?
+            var video_description: String?
             var create_time: Int64?
+            var cover_image_url: String?
+            var is_aigc: Bool?
             var share_url: String?
             var duration: Double?
             var view_count: Int?
@@ -122,10 +146,13 @@ public enum TikTokDisplayAPI {
         if user.follower_count == nil { missing.append("follower_count") }
         if user.likes_count == nil { missing.append("likes_count") }
         if user.video_count == nil { missing.append("video_count") }
+        let avatar = (user.avatar_large_url ?? user.avatar_url).flatMap(URL.init(string:))
         return PlatformAccountStats(platform: .tiktok, externalID: user.open_id, displayName: user.display_name,
-                                    username: user.username, avatarURL: user.avatar_url.flatMap(URL.init(string:)),
+                                    username: user.username, avatarURL: avatar,
                                     followers: user.follower_count, following: user.following_count, likes: user.likes_count,
-                                    videoCount: user.video_count, totalViews: nil, fetchedAt: fetchedAt, unavailableFields: missing)
+                                    videoCount: user.video_count, totalViews: nil, fetchedAt: fetchedAt, unavailableFields: missing,
+                                    bio: user.bio_description, isVerified: user.is_verified,
+                                    profileURL: user.profile_deep_link.flatMap(URL.init(string:)))
     }
 
     public static func parseVideoList(_ data: Data) throws -> (videos: [PlatformPostStats], cursor: Int64?, hasMore: Bool) {
@@ -135,7 +162,8 @@ public enum TikTokDisplayAPI {
             PlatformPostStats(externalID: v.id, title: v.title, url: v.share_url.flatMap(URL.init(string:)),
                               publishedAt: v.create_time.map { Date(timeIntervalSince1970: TimeInterval($0)) },
                               views: v.view_count, likes: v.like_count, comments: v.comment_count, shares: v.share_count,
-                              durationSeconds: v.duration)
+                              durationSeconds: v.duration, coverURL: v.cover_image_url.flatMap(URL.init(string:)),
+                              description: v.video_description, isAIGC: v.is_aigc)
         }
         return (videos, envelope.data?.cursor, envelope.data?.has_more ?? false)
     }

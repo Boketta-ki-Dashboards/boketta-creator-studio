@@ -83,6 +83,17 @@ final class AppSettings {
     var instagramAPIVersion: String = InstagramGraphAPI.defaultVersion
     var onboardingCompleted: Bool = false
     var seedVersion: Int = 0
+    // Schema V2 (0.3): Mac-independent connectivity and simplified workflow.
+    /// Boketta Connect worker (TikTok login broker). Token lives in the Keychain.
+    var connectServiceURLString: String = ""
+    /// Cloud media service (container). Token lives in the Keychain.
+    var cloudMediaServiceURLString: String = ""
+    var tiktokPlanningCaptionLimit: Int = 4000
+    var refreshStatsOnLaunch: Bool = true
+    var copyCaptionBeforeTikTokHandoff: Bool = true
+    var showAdvancedPromptFeatures: Bool = false
+    var promptLibraryCleanupVersion: Int = 0
+    var editorDefaultSectionRaw: String = ""
 
     init() {
         self.id = UUID()

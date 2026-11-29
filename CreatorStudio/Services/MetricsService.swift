@@ -138,11 +138,16 @@ enum PlatformSyncService {
         }
     }
 
+    /// A new history snapshot is written when values changed or this much time passed;
+    /// otherwise the latest API snapshot is only marked as freshly confirmed.
+    static let snapshotInterval: TimeInterval = 3 * 3600
+
     static func canSync(_ account: SocialAccount) -> Bool {
         guard let connection = account.connection, connection.isEnabled else { return false }
         switch connection.platform {
         case .youtube: return KeychainStore.has(KeychainStore.youtubeAPIKey) && !connection.externalIdentifier.isEmpty
-        case .instagram, .tiktok: return KeychainStore.has(connection.credentialKey)
+        case .instagram: return KeychainStore.has(connection.credentialKey)
+        case .tiktok: return KeychainStore.has(connection.credentialKey) || KeychainStore.has(connection.refreshCredentialKey)
         default: return false
         }
     }
@@ -153,44 +158,114 @@ enum PlatformSyncService {
         guard let connection = account.connection, connection.isEnabled else { throw SyncError.notConnected }
         do {
             let (stats, posts, source) = try await fetch(connection: connection, session: session, context: context)
-            let snapshot = AccountMetricSnapshot(account: account, capturedAt: stats.fetchedAt, source: source)
-            snapshot.followers = stats.followers
-            snapshot.following = stats.following
-            snapshot.likes = stats.likes
-            snapshot.videoCount = stats.videoCount
-            snapshot.views = stats.totalViews
-            snapshot.note = stats.unavailableFields.isEmpty ? "" : "Nicht verfügbar: " + stats.unavailableFields.joined(separator: ", ")
-            context.insert(snapshot)
-            var matched = 0
-            for item in posts {
-                let post = (account.posts ?? []).first { p in
-                    if let url = item.url?.absoluteString, !p.publishedURLString.isEmpty, url.contains(p.publishedURLString) || p.publishedURLString.contains(item.externalID) {
-                        return true
-                    }
-                    return p.publishedURLString.contains(item.externalID)
-                }
-                let postSnapshot = PostMetricSnapshot(post: post, account: account, capturedAt: stats.fetchedAt, source: source)
-                postSnapshot.views = item.views
-                postSnapshot.likes = item.likes
-                postSnapshot.comments = item.comments
-                postSnapshot.shares = item.shares
-                postSnapshot.externalID = item.externalID
-                postSnapshot.externalTitle = item.title ?? ""
-                postSnapshot.externalURLString = item.url?.absoluteString ?? ""
-                postSnapshot.externalPublishedAt = item.publishedAt
-                context.insert(postSnapshot)
-                if post != nil { matched += 1 }
-            }
+            applyProfile(stats, to: account, connection: connection)
+            await loadAvatarIfNeeded(stats.avatarURL, account: account, session: session)
+            storeAccountSnapshot(stats, source: source, account: account, context: context)
+            let matched = storePostSnapshots(posts, source: source, account: account, fetchedAt: stats.fetchedAt, context: context)
             connection.lastSyncAt = Date()
+            if !posts.isEmpty { connection.lastVideoSyncAt = Date() }
             connection.lastError = ""
             account.connectionKind = .authenticated
+            try? context.save()
             let text = "\(source.displayName): Profilwerte + \(posts.count) Beiträge (\(matched) zugeordnet)"
             ActivityLog.add(.metricsAdded, title: "Statistiken aktualisiert", detail: "\(account.displayName) · \(text)", in: context)
             return text
         } catch {
             connection.lastError = error.localizedDescription
+            try? context.save()
             throw error
         }
+    }
+
+    /// Refreshes every account with a working official connection. Errors are stored per
+    /// account; the function itself never throws so one broken account does not stop others.
+    @discardableResult
+    static func syncAll(in context: ModelContext, onlyIfDue: Bool, session: URLSession = .shared) async -> (updated: Int, failed: Int) {
+        let accounts = ((try? context.fetch(FetchDescriptor<SocialAccount>())) ?? []).filter { !$0.isArchived && canSync($0) }
+        var updated = 0, failed = 0
+        for account in accounts {
+            if onlyIfDue, !StatsRefreshPolicy.isDue(lastSync: account.connection?.lastSyncAt) { continue }
+            do {
+                try await sync(account, in: context, session: session)
+                updated += 1
+            } catch {
+                failed += 1
+            }
+        }
+        return (updated, failed)
+    }
+
+    private static func applyProfile(_ stats: PlatformAccountStats, to account: SocialAccount, connection: PlatformConnection) {
+        if let name = stats.displayName, !name.isEmpty { connection.profileDisplayName = name }
+        if let username = stats.username, !username.isEmpty {
+            connection.profileUsername = username
+            if account.username.trimmingCharacters(in: .whitespaces).isEmpty { account.username = username }
+        }
+        if let bio = stats.bio, !bio.isEmpty, account.bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { account.bio = bio }
+        if let url = stats.profileURL, account.profileURLString.isEmpty { account.profileURLString = url.absoluteString }
+    }
+
+    private static func loadAvatarIfNeeded(_ url: URL?, account: SocialAccount, session: URLSession) async {
+        guard let url, account.profileImageData == nil || account.connection?.lastSyncAt == nil
+                || Date().timeIntervalSince(account.connection?.lastSyncAt ?? .distantPast) > 24 * 3600 else { return }
+        guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200,
+              let image = UIImage(data: data) else { return }
+        let size = CGSize(width: 256, height: 256)
+        let rendered = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        account.profileImageData = rendered.jpegData(compressionQuality: 0.85)
+    }
+
+    private static func storeAccountSnapshot(_ stats: PlatformAccountStats, source: MetricSource, account: SocialAccount, context: ModelContext) {
+        let latestAPI = account.sortedSnapshots.last { $0.source == source }
+        if let latestAPI, latestAPI.followers == stats.followers, latestAPI.likes == stats.likes, latestAPI.videoCount == stats.videoCount,
+           latestAPI.following == stats.following, stats.fetchedAt.timeIntervalSince(latestAPI.capturedAt) < snapshotInterval {
+            latestAPI.recordedAt = stats.fetchedAt
+            return
+        }
+        let snapshot = AccountMetricSnapshot(account: account, capturedAt: stats.fetchedAt, source: source)
+        snapshot.followers = stats.followers
+        snapshot.following = stats.following
+        snapshot.likes = stats.likes
+        snapshot.videoCount = stats.videoCount
+        snapshot.views = stats.totalViews
+        snapshot.note = stats.unavailableFields.isEmpty ? "" : "Nicht verfügbar: " + stats.unavailableFields.joined(separator: ", ")
+        context.insert(snapshot)
+    }
+
+    private static func storePostSnapshots(_ items: [PlatformPostStats], source: MetricSource, account: SocialAccount, fetchedAt: Date,
+                                           context: ModelContext) -> Int {
+        var matched = 0
+        let existing = Dictionary(grouping: account.postMetricSnapshots ?? [], by: \.externalID)
+        for item in items {
+            let post = (account.posts ?? []).first { p in
+                if !p.externalVideoID.isEmpty { return p.externalVideoID == item.externalID }
+                guard !p.publishedURLString.isEmpty else { return false }
+                return p.publishedURLString.contains(item.externalID)
+                    || (item.url.map { $0.absoluteString.contains(p.publishedURLString) } ?? false)
+            }
+            if let post, post.externalVideoID.isEmpty { post.externalVideoID = item.externalID }
+            if let post, post.publishedAt == nil, let date = item.publishedAt { post.publishedAt = date }
+            if let last = existing[item.externalID]?.max(by: { $0.capturedAt < $1.capturedAt }),
+               last.views == item.views, last.likes == item.likes, last.comments == item.comments, last.shares == item.shares,
+               fetchedAt.timeIntervalSince(last.capturedAt) < snapshotInterval {
+                last.recordedAt = fetchedAt
+                if last.post == nil, let post { last.post = post }
+                if post != nil { matched += 1 }
+                continue
+            }
+            let snapshot = PostMetricSnapshot(post: post, account: account, capturedAt: fetchedAt, source: source)
+            snapshot.views = item.views
+            snapshot.likes = item.likes
+            snapshot.comments = item.comments
+            snapshot.shares = item.shares
+            snapshot.externalID = item.externalID
+            snapshot.externalTitle = item.title ?? item.description ?? ""
+            snapshot.externalURLString = item.url?.absoluteString ?? ""
+            snapshot.externalPublishedAt = item.publishedAt
+            context.insert(snapshot)
+            if post != nil { matched += 1 }
+        }
+        return matched
     }
 
     private static func fetch(connection: PlatformConnection, session: URLSession, context: ModelContext) async throws
@@ -224,10 +299,22 @@ enum PlatformSyncService {
             return (stats, try InstagramGraphAPI.parseMedia(mediaData), .instagramAPI)
         case .tiktok:
             let token = try await PlatformAuthCoordinator.shared.validTikTokAccessToken(for: connection, context: context)
-            let (data, _) = try await session.data(for: TikTokDisplayAPI.userInfoRequest(accessToken: token))
+            let (data, response) = try await session.data(for: TikTokDisplayAPI.userInfoRequest(accessToken: token, grantedScopes: connection.grantedScopes))
+            if (response as? HTTPURLResponse)?.statusCode == 401 {
+                throw PlatformAPIError.missingCredential("TikTok-Anmeldung abgelaufen – bitte neu verbinden")
+            }
             let stats = try TikTokDisplayAPI.parseUserInfo(data)
-            let (listData, _) = try await session.data(for: try TikTokDisplayAPI.videoListRequest(accessToken: token))
-            let videos = try TikTokDisplayAPI.parseVideoList(listData).videos
+            var videos: [PlatformPostStats] = []
+            if connection.grantedScopes.isEmpty || connection.hasScope(.videoList) {
+                var cursor: Int64?
+                for _ in 0..<3 { // newest 60 public videos – enough for analytics, well inside rate limits
+                    let (listData, _) = try await session.data(for: try TikTokDisplayAPI.videoListRequest(accessToken: token, cursor: cursor))
+                    let page = try TikTokDisplayAPI.parseVideoList(listData)
+                    videos += page.videos
+                    guard page.hasMore, let next = page.cursor else { break }
+                    cursor = next
+                }
+            }
             return (stats, videos, .tiktokAPI)
         default:
             throw SyncError.unsupported("Für \(connection.platform.displayName) gibt es keine offizielle Statistik-Schnittstelle in dieser Version.")
@@ -235,28 +322,25 @@ enum PlatformSyncService {
     }
 }
 
-/// TikTok Login Kit via the private Mac media service. The client secret lives only on the Mac
-/// (`Backend/.env`); the app receives tokens through a one-time handoff code and keeps them in the Keychain.
+/// TikTok Login Kit for Web through a private OAuth broker: the free Boketta Connect worker
+/// (recommended, works without the Mac) or the optional Mac media service. The client secret
+/// stays on the broker; the app receives tokens via a one-time handoff code and keeps them in
+/// the Keychain. Several TikTok accounts can be connected independently.
 @MainActor
 final class PlatformAuthCoordinator: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let shared = PlatformAuthCoordinator()
     private var session: ASWebAuthenticationSession?
 
-    struct TokenResponse: Decodable {
-        var access_token: String
-        var refresh_token: String?
-        var expires_in: Int?
-        var scope: String?
-        var open_id: String?
-    }
-
     enum AuthError: LocalizedError {
-        case serviceMissing, cancelled, invalidCallback, refreshFailed(String)
+        case brokerMissing, cancelled, invalidCallback, denied(String), duplicate(String), refreshFailed(String)
         var errorDescription: String? {
             switch self {
-            case .serviceMissing: return "Für die TikTok-Anmeldung muss der Mac-Media-Service eingerichtet sein (siehe docs/API_SETUP.md)."
+            case .brokerMissing:
+                return "Für die TikTok-Anmeldung wird der Verbindungsdienst benötigt (Einstellungen → Verbindungen). Anleitung: docs/TIKTOK_QUICKSTART.md."
             case .cancelled: return "Anmeldung abgebrochen."
             case .invalidCallback: return "Ungültige Antwort der Anmeldung."
+            case .denied(let text): return "TikTok hat die Anmeldung nicht bestätigt: \(text)"
+            case .duplicate(let name): return "Dieser TikTok-Account ist bereits mit „\(name)“ verbunden. Melde dich bei TikTok mit dem anderen Account an."
             case .refreshFailed(let text): return "Token konnte nicht erneuert werden: \(text)"
             }
         }
@@ -272,23 +356,31 @@ final class PlatformAuthCoordinator: NSObject, ASWebAuthenticationPresentationCo
         // ASWebAuthenticationSession receives the callback directly; nothing to do for external opens.
     }
 
-    private func serviceClient(context: ModelContext) throws -> MediaServiceClient {
+    /// Cloud broker first, the Mac service as fallback (identical API).
+    static func broker(context: ModelContext) -> (client: ConnectServiceClient, kind: String)? {
         let settings = AppSettings.current(in: context)
-        guard let base = MediaServiceClient.normalizeBaseURL(settings.mediaServiceURLString),
-              let token = KeychainStore.get(KeychainStore.mediaServiceToken) else { throw AuthError.serviceMissing }
-        return MediaServiceClient(baseURL: base, token: token)
+        if let base = MediaServiceClient.normalizeBaseURL(settings.connectServiceURLString),
+           let token = KeychainStore.get(KeychainStore.connectAppToken) {
+            return (ConnectServiceClient(baseURL: base, appToken: token), "cloud")
+        }
+        if let base = MediaServiceClient.normalizeBaseURL(settings.mediaServiceURLString),
+           let token = KeychainStore.get(KeychainStore.mediaServiceToken) {
+            return (ConnectServiceClient(baseURL: base, appToken: token), "mac")
+        }
+        return nil
     }
 
-    func connectTikTok(connection: PlatformConnection, context: ModelContext) async throws {
-        let client = try serviceClient(context: context)
-        var startRequest = client.request("v1/oauth/tiktok/start", method: "POST")
-        startRequest.timeoutInterval = 15
-        let (startData, startResponse) = try await URLSession.shared.data(for: startRequest)
-        guard (startResponse as? HTTPURLResponse)?.statusCode == 200,
-              let start = try? JSONDecoder().decode([String: String].self, from: startData),
-              let authURLString = start["authorize_url"], let authURL = URL(string: authURLString) else {
-            throw AuthError.serviceMissing
-        }
+    private func perform<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        return try ConnectServiceClient.decode(type, data: data, statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    /// Official TikTok login in an ephemeral browser session (no shared cookies), so a
+    /// different TikTok account can be chosen for every Creator Studio account.
+    func connectTikTok(account: SocialAccount, scopes: [TikTokScope] = TikTokScope.statistics, context: ModelContext) async throws {
+        guard let broker = Self.broker(context: context) else { throw AuthError.brokerMissing }
+        let start = try await perform(broker.client.startRequest(scopes: scopes), as: ConnectServiceClient.StartResponse.self)
+        guard let authURL = URL(string: start.authorizeURL), authURL.host?.hasSuffix("tiktok.com") == true else { throw AuthError.invalidCallback }
         let callback: URL = try await withCheckedThrowingContinuation { continuation in
             let session = ASWebAuthenticationSession(url: authURL, callbackURLScheme: "creatorstudio") { url, error in
                 if let url { continuation.resume(returning: url) } else {
@@ -300,37 +392,76 @@ final class PlatformAuthCoordinator: NSObject, ASWebAuthenticationPresentationCo
             self.session = session
             session.start()
         }
-        guard let handoff = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "handoff" })?.value else {
+        switch OAuthCallbackResult.parse(callback) {
+        case .failure(let code, let description)?:
+            throw code == "access_denied" ? AuthError.cancelled : AuthError.denied(description.isEmpty ? code : description)
+        case .handoff(let handoff)?:
+            let tokens = try await perform(broker.client.handoffRequest(handoff), as: OAuthTokenBundle.self)
+            try ensureNotConnectedElsewhere(openID: tokens.openID, account: account, context: context)
+            let connection = account.connection ?? {
+                let created = PlatformConnection(platform: .tiktok)
+                context.insert(created)
+                account.connection = created
+                return created
+            }()
+            store(tokens, connection: connection, broker: broker.kind)
+            connection.isEnabled = true
+            connection.lastError = ""
+            account.connectionKind = .authenticated
+            try? context.save()
+        case nil:
             throw AuthError.invalidCallback
         }
-        let body = try JSONEncoder().encode(["handoff": handoff])
-        let (tokenData, tokenResponse) = try await URLSession.shared.data(for: client.request("v1/oauth/tiktok/handoff", method: "POST", body: body))
-        guard (tokenResponse as? HTTPURLResponse)?.statusCode == 200 else { throw AuthError.invalidCallback }
-        store(try JSONDecoder().decode(TokenResponse.self, from: tokenData), connection: connection)
     }
 
-    private func store(_ token: TokenResponse, connection: PlatformConnection) {
-        KeychainStore.set(token.access_token, for: connection.credentialKey)
-        if let refresh = token.refresh_token { KeychainStore.set(refresh, for: connection.credentialKey + "-refresh") }
-        connection.tokenExpiresAt = token.expires_in.map { Date().addingTimeInterval(TimeInterval($0 - 60)) }
-        if let scope = token.scope { connection.grantedScopes = scope.split(separator: ",").map { String($0) } }
-        if let openID = token.open_id { connection.externalIdentifier = openID }
+    private func ensureNotConnectedElsewhere(openID: String?, account: SocialAccount, context: ModelContext) throws {
+        guard let openID, !openID.isEmpty else { return }
+        let others = ((try? context.fetch(FetchDescriptor<SocialAccount>())) ?? []).filter { $0.id != account.id }
+        if let other = others.first(where: { $0.connection?.externalIdentifier == openID && $0.connection?.isEnabled == true }) {
+            throw AuthError.duplicate(other.displayName)
+        }
+    }
+
+    private func store(_ token: OAuthTokenBundle, connection: PlatformConnection, broker: String) {
+        let now = Date()
+        KeychainStore.set(token.accessToken, for: connection.credentialKey)
+        if let refresh = token.refreshToken { KeychainStore.set(refresh, for: connection.refreshCredentialKey) }
+        connection.tokenExpiresAt = token.accessExpiry(issuedAt: now)
+        if let refreshExpiry = token.refreshExpiry(issuedAt: now) { connection.refreshTokenExpiresAt = refreshExpiry }
+        if !token.scopes.isEmpty { connection.grantedScopes = token.scopes }
+        if let openID = token.openID, !openID.isEmpty { connection.externalIdentifier = openID }
+        if !broker.isEmpty { connection.brokerRaw = broker }
     }
 
     func validTikTokAccessToken(for connection: PlatformConnection, context: ModelContext) async throws -> String {
-        if let token = KeychainStore.get(connection.credentialKey), (connection.tokenExpiresAt ?? .distantFuture) > Date() {
+        if let token = KeychainStore.get(connection.credentialKey), !StatsRefreshPolicy.needsTokenRefresh(expiresAt: connection.tokenExpiresAt) {
             return token
         }
-        guard let refresh = KeychainStore.get(connection.credentialKey + "-refresh") else {
+        guard let refresh = KeychainStore.get(connection.refreshCredentialKey) else {
             throw PlatformAPIError.missingCredential("TikTok-Anmeldung abgelaufen – bitte neu verbinden")
         }
-        let client = try serviceClient(context: context)
-        let body = try JSONEncoder().encode(["refresh_token": refresh])
-        let (data, response) = try await URLSession.shared.data(for: client.request("v1/oauth/tiktok/refresh", method: "POST", body: body))
-        guard (response as? HTTPURLResponse)?.statusCode == 200, let token = try? JSONDecoder().decode(TokenResponse.self, from: data) else {
-            throw AuthError.refreshFailed(String(data: data, encoding: .utf8) ?? "")
+        guard let broker = Self.broker(context: context) else { throw AuthError.brokerMissing }
+        do {
+            let token = try await perform(broker.client.refreshRequest(refreshToken: refresh), as: OAuthTokenBundle.self)
+            store(token, connection: connection, broker: broker.kind)
+            return token.accessToken
+        } catch {
+            throw AuthError.refreshFailed(error.localizedDescription)
         }
-        store(token, connection: connection)
-        return token.access_token
+    }
+
+    /// Removes the connection locally and asks TikTok to revoke the token (best effort).
+    func disconnect(_ account: SocialAccount, context: ModelContext) async {
+        guard let connection = account.connection else { return }
+        if let token = KeychainStore.get(connection.credentialKey), let broker = Self.broker(context: context) {
+            _ = try? await URLSession.shared.data(for: broker.client.revokeRequest(accessToken: token))
+        }
+        KeychainStore.delete(connection.credentialKey)
+        KeychainStore.delete(connection.refreshCredentialKey)
+        connection.isEnabled = false
+        connection.tokenExpiresAt = nil
+        connection.refreshTokenExpiresAt = nil
+        account.connectionKind = .local
+        try? context.save()
     }
 }

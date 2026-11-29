@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.4.0 – Creator Pro Tools (2026-11-29)
+
+### Neu
+- Gesichter anonymisieren (Apple Vision, lokal): Erkennung mit Spuren, einzelne Gesichter ausnehmen, manuelle Bereiche, Verpixeln/Weichzeichnen, Stärke, Vorschau.
+- Nachträgliche Stabilisierung vorhandener Videos (Vision-Bildregistrierung, geglätteter Kamerapfad, minimaler Zoom, Vorher/Nachher-Kennzahl).
+- Transkript & Untertitel (Apple Speech, bevorzugt auf dem Gerät): bearbeitbare Untertitel, Text kopieren, SRT/VTT-Export, in Sprechertext übernehmen, Untertitel einbrennen.
+- Analytics: Upload-Zeit-Empfehlungen je Account (altersbereinigt, Stichprobengröße, ohne beworbene Beiträge), Beitragsperformance aus der TikTok-API, Werbekampagnen mit Kosten pro Aufruf/Follower und Vergleich.
+- Kurzbefehle: Neuer Beitrag (optional mit Datum), Prompts öffnen, Heutige Uploads.
+- String Catalog angelegt (Quellsprache Deutsch).
+
+## 0.3.0 – Connectivity & Workflow (2026-11-29)
+
+### Neu
+- TikTok-Accounts direkt verbinden (Login Kit for Web über den kostenlosen Boketta-Connect-Worker), mehrere Accounts, Profil + Live-Statistiken + Videowerte, Token-Erneuerung, Aktualisierung bei Start/Rückkehr/Pull/Hintergrund, Verlauf ohne Duplikate.
+- Cloud-Media-Service (Docker, Koyeb/Render/Cloud Run), Downloader nutzt Cloud zuerst, Mac als Ausweichweg; oEmbed-Vorschau.
+- Integrierter Beitragseditor (Masterprompt · Medien · Caption, wischbar), Entwürfe ohne Pflichtfelder, Slideshows bis 35 Bilder mit dauerhafter Reihenfolge, Videokarte, 40k-Captions mit TikTok-Planungslimit, KI-Kennzeichnung mit Standardwerten, Upload-Wünsche, Produktionsstand.
+- Upload-Assistent neu: Share Kit (TikTok OpenSDK 2.5), Entwurfs-Upload in den TikTok-Posteingang, manueller Fallback, getrennte Status (Geplant → Uploadbereit → Übergeben → Entwurf bestätigt → Veröffentlicht / Fehlgeschlagen).
+- Einfache Prompt-Bibliothek (Erweitert: Ebenen, Variablen, Versionen, Builder); unveränderte Beispielvorlagen ausgeblendet.
+- Kalender: Wischen zwischen Zeiträumen, Tagesblatt mit Schnellerstellung; Dashboard-Accountkarten mit Live-Werten und Veränderung.
+- Einstellungen → Verbindungen.
+
+### Geändert
+- SwiftData-Schema V2 (nur additiv) mit eingefrorenem V1 und Lightweight-Migration; Backups enthalten die neuen Felder (abwärtskompatibel).
+- Scrollindikatoren app-weit ausgeblendet; Downloader zeigt Technik nur noch in den Einstellungen.
+- Performance: gebündeltes Autosave statt Schreibzugriff pro Tastendruck, günstige Zeichenzählung, `ModelLookup` lädt einmalig per Prädikat.
+
 ## Unveröffentlicht – Feinschliff nach CI-Sichtprüfung (2026-11-28)
 
 ### Behoben

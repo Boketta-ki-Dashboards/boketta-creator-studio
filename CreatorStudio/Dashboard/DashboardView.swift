@@ -7,6 +7,7 @@ struct DashboardView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
     @Environment(DownloadManager.self) private var downloads
+    @Environment(AppServices.self) private var services
     @Environment(MediaProcessingCenter.self) private var processing
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query private var settingsList: [AppSettings]
@@ -42,6 +43,7 @@ struct DashboardView: View {
             }
             .padding(.bottom, 40)
         }
+        .refreshable { await services.refreshStatistics(force: true) }
         .bokettaScreen()
         .navigationTitle("Dashboard")
         .navigationBarTitleDisplayMode(.inline)
@@ -130,7 +132,7 @@ struct DashboardView: View {
                 quickButton("Downloader", "arrow.down.circle") { router.openDownloader(with: nil) }
                 quickButton("Prompts", "text.quote") { router.open(.prompts) }
                 quickButton("Kalender", "calendar") { router.open(.calendar) }
-                quickButton("Statistik erfassen", "chart.line.uptrend.xyaxis") { router.open(.analytics) }
+                quickButton("Statistiken", "chart.line.uptrend.xyaxis") { router.open(.analytics) }
             }
         }
     }
@@ -143,18 +145,49 @@ struct DashboardView: View {
     }
 
     private var accountOverview: some View {
-        SectionCard("Accountübersicht", symbol: "person.2", subtitle: "Letzte erfasste Werte je Account") {
+        SectionCard("Accountübersicht", symbol: "person.2", subtitle: accountSubtitle, trailing: {
+            if visibleAccounts.contains(where: { PlatformSyncService.canSync($0) }) {
+                Button {
+                    Task { await services.refreshStatistics(force: true) }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .rotationEffect(.degrees(services.isRefreshingStatistics ? 360 : 0))
+                        .animation(services.isRefreshingStatistics ? .linear(duration: 1).repeatForever(autoreverses: false) : .default,
+                                   value: services.isRefreshingStatistics)
+                }
+                .buttonStyle(IconCircleButtonStyle(size: 34))
+                .disabled(services.isRefreshingStatistics)
+                .accessibilityLabel("Alle verbundenen Accounts aktualisieren")
+            }
+        }) {
             if visibleAccounts.isEmpty {
                 EmptyStateView(symbol: "person.crop.circle.badge.plus", title: "Noch keine Accounts", message: "Lege deinen ersten Account an.",
                                actionTitle: "Account anlegen") { router.open(.accounts) }
             } else {
                 VStack(spacing: 10) {
                     ForEach(visibleAccounts) { account in
-                        NavigationLink(value: account) { AccountSummaryRow(account: account) }.buttonStyle(.plain)
+                        NavigationLink(value: account) { AccountSummaryRow(account: account) }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                if PlatformSyncService.canSync(account) {
+                                    Button("Jetzt aktualisieren", systemImage: "arrow.clockwise") {
+                                        Task { try? await PlatformSyncService.sync(account, in: context) }
+                                    }
+                                }
+                            }
                     }
+                }
+                if let message = services.lastStatisticsMessage {
+                    Text(message).font(.caption).foregroundStyle(Theme.sub)
                 }
             }
         }
+    }
+
+    private var accountSubtitle: String {
+        if services.isRefreshingStatistics { return "Aktualisiere Live-Werte …" }
+        if let last = services.lastStatisticsRefresh { return "Live-Werte geprüft \(last.formatted(date: .omitted, time: .shortened))" }
+        return "Letzte erfasste Werte je Account"
     }
 
     private var followerTrend: some View {
@@ -371,16 +404,17 @@ struct AccountSummaryRow: View {
 
     var body: some View {
         let snapshot = account.latestSnapshot
+        let previous = account.previousSnapshot
         // One row when there is room (iPad, landscape), otherwise metrics move below the name.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
                 header(snapshot)
                 Spacer(minLength: 8)
-                metrics(snapshot)
+                metrics(snapshot, previous: previous)
             }
             VStack(alignment: .leading, spacing: 10) {
                 header(snapshot)
-                metrics(snapshot)
+                metrics(snapshot, previous: previous)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 56)
             }
@@ -401,25 +435,48 @@ struct AccountSummaryRow: View {
                             .accessibilityLabel("Offiziell verbunden")
                     }
                 }
-                FreshnessBadge(freshness: MetricFreshness.evaluate(snapshot))
+                HStack(spacing: 4) {
+                    connectionBadge
+                    if let date = snapshot?.recordedAt ?? snapshot?.capturedAt {
+                        Text(date, format: .relative(presentation: .named)).font(.caption2).foregroundStyle(Theme.micro).lineLimit(1)
+                    }
+                }
             }
             .fixedSize(horizontal: true, vertical: false)
         }
     }
 
-    private func metrics(_ snapshot: AccountMetricSnapshot?) -> some View {
+    @ViewBuilder
+    private var connectionBadge: some View {
+        if let error = account.connection?.lastError, !error.isEmpty, account.connectionKind == .authenticated {
+            Badge(text: "Fehler", symbol: "exclamationmark.triangle", color: Theme.warning)
+        } else {
+            FreshnessBadge(freshness: MetricFreshness.evaluate(account.latestSnapshot), showsDate: false)
+        }
+    }
+
+    private func metrics(_ snapshot: AccountMetricSnapshot?, previous: AccountMetricSnapshot?) -> some View {
         HStack(spacing: 18) {
-            metric(snapshot?.followers, "Follower")
-            metric(snapshot?.likes, "Likes")
-            metric(snapshot?.videoCount, "Videos")
+            metric(snapshot?.followers, previous?.followers, "Follower")
+            metric(snapshot?.likes, previous?.likes, "Likes")
+            metric(snapshot?.videoCount, previous?.videoCount, "Beiträge")
         }
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    private func metric(_ value: Int?, _ label: String) -> some View {
+    private func metric(_ value: Int?, _ previous: Int?, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value.map { CoreFormat.compact(Double($0)) } ?? "–").font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Theme.ink)
-            Text(label).font(.caption2).foregroundStyle(Theme.micro)
+            HStack(spacing: 3) {
+                Text(label).font(.caption2).foregroundStyle(Theme.micro)
+                if let value, let previous, value != previous {
+                    let delta = value - previous
+                    Text(delta > 0 ? "+\(CoreFormat.compact(Double(delta)))" : "−\(CoreFormat.compact(Double(-delta)))")
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(delta > 0 ? Theme.success : Theme.danger)
+                        .accessibilityLabel("Veränderung \(delta)")
+                }
+            }
         }
         .lineLimit(1)
     }

@@ -7,6 +7,7 @@ import CreatorStudioCore
 
 enum VideoTool: String, CaseIterable, Identifiable {
     case compress, convert, resize, trim, merge, removeAudio, extractAudio, volume, aspect, thumbnail, safeArea
+    case anonymize, stabilize, subtitles
 
     var id: String { rawValue }
 
@@ -23,6 +24,9 @@ enum VideoTool: String, CaseIterable, Identifiable {
         case .aspect: return "Seitenverhältnis"
         case .thumbnail: return "Thumbnail erstellen"
         case .safeArea: return "Safe-Area-Vorschau"
+        case .anonymize: return "Gesichter verpixeln"
+        case .stabilize: return "Stabilisieren"
+        case .subtitles: return "Transkript & Untertitel"
         }
     }
 
@@ -39,6 +43,9 @@ enum VideoTool: String, CaseIterable, Identifiable {
         case .aspect: return "rectangle.portrait.on.rectangle.portrait"
         case .thumbnail: return "photo"
         case .safeArea: return "rectangle.dashed"
+        case .anonymize: return "face.dashed"
+        case .stabilize: return "camera.metering.center.weighted"
+        case .subtitles: return "captions.bubble"
         }
     }
 
@@ -55,6 +62,9 @@ enum VideoTool: String, CaseIterable, Identifiable {
         case .aspect: return "9:16, 16:9, 1:1, 4:5 mit Farbe oder Unschärfe"
         case .thumbnail: return "Standbild als JPEG"
         case .safeArea: return "UI-Bereiche von TikTok, Reels und Shorts"
+        case .anonymize: return "Automatisch erkennen, einzeln ausnehmen, lokal"
+        case .stabilize: return "Wackler nachträglich glätten, Vorher/Nachher"
+        case .subtitles: return "Sprache erkennen, SRT/VTT, einbrennen"
         }
     }
 }
@@ -287,6 +297,9 @@ struct ToolPanel: View {
             case .aspect: aspectPanel
             case .thumbnail: thumbnailPanel
             case .safeArea: SafeAreaPreview(asset: asset, platform: $safePlatform)
+            case .anonymize: FaceAnonymizerPanel(asset: asset, start: startPro)
+            case .stabilize: StabilizerPanel(asset: asset, start: startPro)
+            case .subtitles: SubtitlePanel(asset: asset, start: startPro)
             }
         }
         .onAppear {
@@ -303,6 +316,12 @@ struct ToolPanel: View {
             processing.run(kind: kind, title: "\(kind.displayName): \(asset.fileName)", inputs: [asset], outputExtension: ext,
                            outputName: "\(stem)_\(suffix).\(ext)", work: work, completion: completion)
         }
+    }
+
+    /// Hands pro tools the same processing pipeline (progress, cancel, verification, library import).
+    private func startPro(_ kind: MediaOperationKind, _ ext: String, _ suffix: String,
+                          _ work: @escaping (URL, @escaping ProgressHandler) async throws -> String?) {
+        start(kind, ext: ext, suffix: suffix, work: work)
     }
 
     private func simplePanel(_ text: String, action: @escaping () -> Void) -> some View {

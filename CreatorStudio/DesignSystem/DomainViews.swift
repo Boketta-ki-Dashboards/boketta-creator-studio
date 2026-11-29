@@ -56,10 +56,10 @@ enum MetricFreshness {
 
     var label: String {
         switch self {
-        case .live: return "Aktuell"
+        case .live: return "Live"
         case .stale: return "Veraltet"
         case .manual: return "Manuell"
-        case .unavailable: return "Nicht verfügbar"
+        case .unavailable: return "Keine Werte"
         }
     }
 
@@ -91,11 +91,12 @@ enum MetricFreshness {
 
 struct FreshnessBadge: View {
     var freshness: MetricFreshness
+    var showsDate: Bool = true
 
     var body: some View {
         HStack(spacing: 4) {
             Badge(text: freshness.label, symbol: freshness.symbol, color: freshness.color)
-            if let date = freshness.date {
+            if showsDate, let date = freshness.date {
                 Text(date, format: .relative(presentation: .named))
                     .font(.caption2)
                     .foregroundStyle(Theme.micro)

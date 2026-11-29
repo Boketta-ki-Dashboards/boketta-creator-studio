@@ -58,7 +58,10 @@ struct DownloaderView: View {
             consumePendingLink()
         }
         .onChange(of: router.pendingDownloadLink) { _, _ in consumePendingLink() }
-        .task { await downloads.checkService() }
+        .task {
+            if downloads.isCloudConfigured { await downloads.checkService(.cloudService) }
+            if downloads.isMacConfigured { await downloads.checkService(.macService) }
+        }
     }
 
     private func consumePendingLink() {
@@ -71,24 +74,45 @@ struct DownloaderView: View {
 
     // MARK: Provider status
 
+    /// Compact status line – the technical provider details live in Einstellungen → Verbindungen.
     private var providerStatus: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                providerChip(title: "Native iOS-Engine", symbol: "iphone", detail: "Direkte Mediendateien", color: network.isConnected ? Theme.success : Theme.danger)
-                providerChip(title: "Mac-Media-Service", symbol: "laptopcomputer", detail: downloads.serviceStatus.label, color: serviceColor)
-            }
             if !network.isConnected {
                 ErrorBanner(title: "Offline", message: "Keine Netzwerkverbindung. Downloads starten, sobald du wieder online bist (über „Erneut versuchen“).")
-            } else if case .offline(let reason) = downloads.serviceStatus {
-                NoticeBanner(text: "Mac nicht erreichbar (\(reason)). Ist der Mac eingeschaltet, im selben Netz / Tailscale verbunden und der Service gestartet? Direkte Dateilinks funktionieren weiterhin.", symbol: "laptopcomputer.slash")
-            } else if downloads.serviceStatus == .notConfigured {
-                NoticeBanner(text: "TikTok-, Instagram- und YouTube-Links benötigen den optionalen Mac-Media-Service (Einstellungen → Mac-Media-Service). Direkte Mediendateien (.mp4, .mov, .m4a …) lädt die App selbst.", symbol: "info.circle")
+            } else if !downloads.hasAnyService {
+                Button { router.open(.settings) } label: {
+                    NoticeBanner(text: "Für TikTok-, Instagram- und YouTube-Links einmalig den Cloud-Media-Service einrichten (Einstellungen → Verbindungen). Direkte Mediendateien lädt die App selbst.",
+                                 symbol: "cloud")
+                }
+                .buttonStyle(.plain)
+            } else {
+                HStack(spacing: 6) {
+                    StatusDot(color: serviceColor)
+                    Text(serviceLine).font(.caption).foregroundStyle(Theme.sub)
+                }
+                .accessibilityElement(children: .combine)
             }
         }
     }
 
+    private var activeStatus: DownloadManager.ServiceStatus {
+        downloads.isCloudConfigured ? downloads.cloudStatus : downloads.serviceStatus
+    }
+
+    private var serviceLine: String {
+        let name = downloads.isCloudConfigured ? "Cloud-Dienst" : "Mac-Dienst"
+        switch activeStatus {
+        case .online: return "\(name) bereit"
+        case .checking: return "\(name) wird geprüft … (ein schlafender Cloud-Dienst braucht bis zu einer Minute)"
+        case .offline(let reason): return downloads.isCloudConfigured && downloads.isMacConfigured
+            ? "Cloud-Dienst nicht erreichbar (\(reason)) – Mac als Ausweichweg aktiv"
+            : "\(name) nicht erreichbar (\(reason))"
+        case .notConfigured: return "Kein Media-Service eingerichtet"
+        }
+    }
+
     private var serviceColor: Color {
-        switch downloads.serviceStatus {
+        switch activeStatus {
         case .online: return Theme.success
         case .checking: return Theme.info
         case .offline: return Theme.danger

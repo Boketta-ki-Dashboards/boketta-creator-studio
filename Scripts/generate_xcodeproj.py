@@ -22,9 +22,13 @@ APP = "CreatorStudio"
 TESTS = "CreatorStudioTests"
 CORE_PACKAGE_PATH = "Packages/CreatorStudioCore"
 CORE_PRODUCT = "CreatorStudioCore"
+# Official TikTok OpenSDK (Share Kit) – https://github.com/tiktok/tiktok-opensdk-ios
+TIKTOK_PACKAGE_URL = "https://github.com/tiktok/tiktok-opensdk-ios"
+TIKTOK_MIN_VERSION = "2.5.0"
+TIKTOK_PRODUCTS = ["TikTokOpenSDKCore", "TikTokOpenShareSDK"]
 DEPLOYMENT_TARGET = "18.0"
-MARKETING_VERSION = "0.2.0"
-BUILD_NUMBER = "2"
+MARKETING_VERSION = "0.4.0"
+BUILD_NUMBER = "3"
 
 
 def oid(name: str) -> str:
@@ -39,6 +43,7 @@ IDS = {k: oid(k) for k in [
     "testsSources", "testsFrameworks", "testsResources",
     "appExceptions", "testsDependency", "testsProxy",
     "corePackage", "coreProductDep", "coreBuildFile",
+    "tiktokPackage", "tiktokCoreDep", "tiktokShareDep", "tiktokCoreBuildFile", "tiktokShareBuildFile",
     "projectConfigList", "projectDebug", "projectRelease",
     "appConfigList", "appDebug", "appRelease",
     "testsConfigList", "testsDebug", "testsRelease",
@@ -122,7 +127,8 @@ APP_SETTINGS = {
     "INFOPLIST_KEY_CFBundleDisplayName": "Creator Studio",
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity",
     "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "Creator Studio verbindet sich auf Wunsch mit deinem privaten Mac-Media-Service im lokalen Netzwerk.",
-    "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "Creator Studio speichert heruntergeladene und bearbeitete Medien auf deinen Wunsch in deiner Fotomediathek.",
+    "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "Creator Studio speichert heruntergeladene und bearbeitete Medien auf deinen Wunsch in deiner Fotomediathek – auch für die Übergabe an TikTok.",
+    "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "Creator Studio erstellt auf deinen Wunsch Transkripte und Untertitel aus deinen Videos – möglichst direkt auf dem Gerät.",
     "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
     "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
     "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
@@ -201,6 +207,8 @@ def pbxproj() -> str:
 
     out.append("/* Begin PBXBuildFile section */\n")
     out.append(f"\t\t{i['coreBuildFile']} /* {CORE_PRODUCT} in Frameworks */ = {{isa = PBXBuildFile; productRef = {i['coreProductDep']} /* {CORE_PRODUCT} */; }};\n")
+    out.append(f"\t\t{i['tiktokCoreBuildFile']} /* TikTokOpenSDKCore in Frameworks */ = {{isa = PBXBuildFile; productRef = {i['tiktokCoreDep']} /* TikTokOpenSDKCore */; }};\n")
+    out.append(f"\t\t{i['tiktokShareBuildFile']} /* TikTokOpenShareSDK in Frameworks */ = {{isa = PBXBuildFile; productRef = {i['tiktokShareDep']} /* TikTokOpenShareSDK */; }};\n")
     out.append("/* End PBXBuildFile section */\n\n")
 
     out.append("/* Begin PBXContainerItemProxy section */\n")
@@ -254,7 +262,11 @@ def pbxproj() -> str:
     out.append("/* End PBXFileSystemSynchronizedRootGroup section */\n\n")
 
     out.append("/* Begin PBXFrameworksBuildPhase section */\n")
-    out.append(phase("appFrameworks", "PBXFrameworksBuildPhase", "Frameworks", [f"{i['coreBuildFile']} /* {CORE_PRODUCT} in Frameworks */"]))
+    out.append(phase("appFrameworks", "PBXFrameworksBuildPhase", "Frameworks", [
+        f"{i['coreBuildFile']} /* {CORE_PRODUCT} in Frameworks */",
+        f"{i['tiktokCoreBuildFile']} /* TikTokOpenSDKCore in Frameworks */",
+        f"{i['tiktokShareBuildFile']} /* TikTokOpenShareSDK in Frameworks */",
+    ]))
     out.append(phase("testsFrameworks", "PBXFrameworksBuildPhase", "Frameworks"))
     out.append("/* End PBXFrameworksBuildPhase section */\n\n")
 
@@ -312,6 +324,8 @@ def pbxproj() -> str:
         f"\t\t\tname = {APP};\n"
         f"\t\t\tpackageProductDependencies = (\n"
         f"\t\t\t\t{i['coreProductDep']} /* {CORE_PRODUCT} */,\n"
+        f"\t\t\t\t{i['tiktokCoreDep']} /* TikTokOpenSDKCore */,\n"
+        f"\t\t\t\t{i['tiktokShareDep']} /* TikTokOpenShareSDK */,\n"
         f"\t\t\t);\n"
         f"\t\t\tproductName = {APP};\n"
         f"\t\t\tproductReference = {i['appProduct']} /* {APP}.app */;\n"
@@ -369,6 +383,7 @@ def pbxproj() -> str:
         f"\t\t\tminimizedProjectReferenceProxies = 1;\n"
         f"\t\t\tpackageReferences = (\n"
         f"\t\t\t\t{i['corePackage']} /* XCLocalSwiftPackageReference \"{CORE_PACKAGE_PATH}\" */,\n"
+        f"\t\t\t\t{i['tiktokPackage']} /* XCRemoteSwiftPackageReference \"tiktok-opensdk-ios\" */,\n"
         f"\t\t\t);\n"
         f"\t\t\tpreferredProjectObjectVersion = 77;\n"
         f"\t\t\tproductRefGroup = {i['productsGroup']} /* Products */;\n"
@@ -426,6 +441,19 @@ def pbxproj() -> str:
     )
     out.append("/* End XCLocalSwiftPackageReference section */\n\n")
 
+    out.append("/* Begin XCRemoteSwiftPackageReference section */\n")
+    out.append(
+        f"\t\t{i['tiktokPackage']} /* XCRemoteSwiftPackageReference \"tiktok-opensdk-ios\" */ = {{\n"
+        f"\t\t\tisa = XCRemoteSwiftPackageReference;\n"
+        f"\t\t\trepositoryURL = \"{TIKTOK_PACKAGE_URL}\";\n"
+        f"\t\t\trequirement = {{\n"
+        f"\t\t\t\tkind = upToNextMajorVersion;\n"
+        f"\t\t\t\tminimumVersion = {TIKTOK_MIN_VERSION};\n"
+        f"\t\t\t}};\n"
+        f"\t\t}};\n"
+    )
+    out.append("/* End XCRemoteSwiftPackageReference section */\n\n")
+
     out.append("/* Begin XCSwiftPackageProductDependency section */\n")
     out.append(
         f"\t\t{i['coreProductDep']} /* {CORE_PRODUCT} */ = {{\n"
@@ -433,6 +461,14 @@ def pbxproj() -> str:
         f"\t\t\tproductName = {CORE_PRODUCT};\n"
         f"\t\t}};\n"
     )
+    for key, product in (("tiktokCoreDep", "TikTokOpenSDKCore"), ("tiktokShareDep", "TikTokOpenShareSDK")):
+        out.append(
+            f"\t\t{i[key]} /* {product} */ = {{\n"
+            f"\t\t\tisa = XCSwiftPackageProductDependency;\n"
+            f"\t\t\tpackage = {i['tiktokPackage']} /* XCRemoteSwiftPackageReference \"tiktok-opensdk-ios\" */;\n"
+            f"\t\t\tproductName = {product};\n"
+            f"\t\t}};\n"
+        )
     out.append("/* End XCSwiftPackageProductDependency section */\n")
 
     out.append(f"\t}};\n\trootObject = {i['project']} /* Project object */;\n}}\n")

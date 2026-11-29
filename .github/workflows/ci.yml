@@ -21,8 +21,42 @@ jobs:
         working-directory: Packages/CreatorStudioCore
         run: swift test 2>&1 | tail -n 60
 
+  connect-worker:
+    name: Boketta Connect worker (Node tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run worker tests
+        working-directory: Cloud/connect-worker
+        run: npm test
+
+  media-container:
+    name: Media service container (Docker build + smoke test)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t creatorstudio-media Backend
+      - name: Run container and probe
+        run: |
+          TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
+          docker run -d --name media -e MEDIA_SERVICE_TOKEN="$TOKEN" -p 8080:8080 creatorstudio-media
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          echo
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/health)" = "401"
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/v1/health | tee health.json
+          python3 -c "import json; h=json.load(open('health.json')); assert h['mode']=='cloud', h; assert h['ffmpeg_available'] and h['ffprobe_available'], h; assert h['yt_dlp_version'], h; assert h['javascript_runtime']=='deno', h; print('container ok')"
+          docker exec media deno --version
+          rc=0; docker run --rm -e MEDIA_SERVICE_TOKEN=short creatorstudio-media || rc=$?; test "$rc" -eq 2
+      - name: Container logs
+        if: always()
+        run: docker logs media || true
+
   backend:
-    name: Mac media service (Python tests)
+    name: Media service (Python tests)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -79,7 +113,7 @@ jobs:
               grep -E "error:|failed|Failing|XCTAssert" build/xcodebuild-test.log | head -120; tail -n 60 build/xcodebuild-test.log; exit 1; }
           grep -E "Test Suite|Executed|passed|failed" build/xcodebuild-test.log | tail -n 80
       - name: Screenshots (DEBUG demo data, iPhone + iPad, light + dark)
-        if: success()
+        if: success() && !contains(github.event.head_commit.message, '[skip shots]')
         run: |
           APP=build/DerivedData/Build/Products/Debug-iphonesimulator/CreatorStudio.app
           BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
@@ -91,7 +125,7 @@ jobs:
             xcrun simctl install "$udid" "$APP"
             for appearance in light dark; do
               xcrun simctl ui "$udid" appearance "$appearance"
-              for module in dashboard calendar posts kanban series prompts analytics downloader mediaLibrary videoTools accounts settings; do
+              for module in dashboard calendar posts kanban series prompts analytics downloader mediaLibrary videoTools accounts settings editor newpost upload; do
                 xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
                 xcrun simctl launch "$udid" "$BUNDLE" -CreatorStudioDemoData YES -CreatorStudioOpenModule "$module" > /dev/null
                 sleep 6
@@ -110,7 +144,7 @@ jobs:
           if [ -n "$IPAD" ]; then shoot "$IPAD" ipad; fi
           ls build/screenshots | wc -l
       - name: Upload screenshots
-        if: success()
+        if: success() && !contains(github.event.head_commit.message, '[skip shots]')
         uses: actions/upload-artifact@v4
         with:
           name: screenshots

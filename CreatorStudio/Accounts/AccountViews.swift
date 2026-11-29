@@ -10,6 +10,9 @@ struct AccountListView: View {
     @State private var editorAccount: SocialAccount?
     @State private var showsNew = false
     @State private var accountToDelete: SocialAccount?
+    @State private var connecting = false
+    @State private var connectError: String?
+    @State private var connectedAccount: SocialAccount?
 
     var body: some View {
         List {
@@ -38,6 +41,23 @@ struct AccountListView: View {
                 }
                 .onMove(perform: move)
             }
+            Section {
+                Button {
+                    Task { await addTikTokAccount() }
+                } label: {
+                    HStack(spacing: 12) {
+                        SymbolTile(symbol: "music.note", colorHex: "#111111", size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(connecting ? "Anmeldung läuft …" : "TikTok-Account verbinden").font(.headline).foregroundStyle(Theme.ink)
+                            Text("Offizielle Anmeldung · Profil und Live-Statistiken werden übernommen").font(.caption).foregroundStyle(Theme.sub)
+                        }
+                        Spacer()
+                        if connecting { ProgressView() } else { Image(systemName: "chevron.right").foregroundStyle(Theme.micro) }
+                    }
+                }
+                .disabled(connecting)
+                if let connectError { ErrorBanner(message: connectError) }
+            }
             let archived = accounts.filter(\.isArchived)
             if !archived.isEmpty {
                 Section("Archiviert") {
@@ -63,6 +83,35 @@ struct AccountListView: View {
         .sheet(isPresented: $showsNew) { AccountEditorView(account: nil) }
         .sheet(item: $editorAccount) { AccountEditorView(account: $0) }
         .sheet(item: $accountToDelete) { AccountDeleteSheet(account: $0) }
+        .navigationDestination(item: $connectedAccount) { AccountDetailView(account: $0) }
+    }
+
+    /// Account hinzufügen → TikTok → offizielle Anmeldung → Profil übernehmen → Statistiken laden.
+    /// Nothing remains if the login is cancelled.
+    private func addTikTokAccount() async {
+        connecting = true
+        connectError = nil
+        defer { connecting = false }
+        let nextIndex = (accounts.map(\.sortIndex).max() ?? -1) + 1
+        let account = SocialAccount(displayName: "TikTok-Account", username: "", platform: .tiktok, colorHex: "#111111",
+                                    symbolName: "music.note", sortIndex: nextIndex)
+        account.timeZoneID = TimeZone.current.identifier
+        context.insert(account)
+        do {
+            try await PlatformAuthCoordinator.shared.connectTikTok(account: account, context: context)
+            _ = try? await PlatformSyncService.sync(account, in: context)
+            if let name = account.connection?.profileDisplayName, !name.isEmpty { account.displayName = name }
+            if let username = account.connection?.profileUsername, !username.isEmpty { account.username = username }
+            try? context.save()
+            Haptics.success()
+            connectedAccount = account
+        } catch {
+            if let connection = account.connection { context.delete(connection) }
+            context.delete(account)
+            try? context.save()
+            if case PlatformAuthCoordinator.AuthError.cancelled = error { return }
+            connectError = error.localizedDescription
+        }
     }
 
     private func move(from source: IndexSet, to destination: Int) {

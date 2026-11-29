@@ -32,7 +32,7 @@ enum DownloadError: LocalizedError {
         case .offline: return "Keine Netzwerkverbindung."
         case .unsupported(let text): return text
         case .serviceRequired(let platform):
-            return "\(platform)-Links benötigen den optionalen Mac-Media-Service. Richte ihn unter Einstellungen → Mac-Media-Service ein (docs/DOWNLOADER_SETUP.md). Ohne Service sind nur direkte Mediendateien möglich."
+            return "\(platform)-Links brauchen einen Media-Service: den Cloud-Media-Service (ohne Mac, docs/CLOUD_DEPLOYMENT.md) oder den Mac-Media-Service. Einrichten unter Einstellungen → Verbindungen. Ohne Service sind nur direkte Mediendateien möglich."
         case .notMedia(let mime): return "Der Link liefert keine Mediendatei (Inhaltstyp: \(mime)). Webseiten werden nicht ausgelesen."
         case .http(let code): return "Der Server hat mit HTTP \(code) geantwortet."
         case .verification(let text): return "Prüfung fehlgeschlagen: \(text)"
@@ -71,6 +71,9 @@ final class DownloadManager {
 
     private(set) var live: [UUID: LiveProgress] = [:]
     private(set) var serviceStatus: ServiceStatus = .notConfigured
+    private(set) var cloudStatus: ServiceStatus = .notConfigured
+    /// Provider that answered the last analysis (shown discreetly, used for the job).
+    private(set) var lastAnalysisProvider: DownloadProviderKind = .nativeDirect
     var network: NetworkMonitor?
     let maxConcurrent = 2
 
@@ -96,26 +99,52 @@ final class DownloadManager {
 
     // MARK: - Service
 
-    func serviceClient() -> MediaServiceClient? {
+    /// Mac service (kept for compatibility).
+    func serviceClient() -> MediaServiceClient? { serviceClient(for: .macService) }
+
+    /// Cloud containers may sleep when idle (Render ~1 min, Koyeb a few seconds) → generous timeout.
+    func serviceClient(for kind: DownloadProviderKind) -> MediaServiceClient? {
         let settings = AppSettings.current(in: context)
-        guard let base = MediaServiceClient.normalizeBaseURL(settings.mediaServiceURLString),
-              let token = KeychainStore.get(KeychainStore.mediaServiceToken), !token.isEmpty else { return nil }
-        return MediaServiceClient(baseURL: base, token: token, timeout: 8)
+        switch kind {
+        case .macService:
+            guard let base = MediaServiceClient.normalizeBaseURL(settings.mediaServiceURLString),
+                  let token = KeychainStore.get(KeychainStore.mediaServiceToken), !token.isEmpty else { return nil }
+            return MediaServiceClient(baseURL: base, token: token, timeout: 8)
+        case .cloudService:
+            guard let base = MediaServiceClient.normalizeBaseURL(settings.cloudMediaServiceURLString),
+                  let token = KeychainStore.get(KeychainStore.cloudMediaServiceToken), !token.isEmpty else { return nil }
+            return MediaServiceClient(baseURL: base, token: token, timeout: 90)
+        case .nativeDirect:
+            return nil
+        }
     }
 
+    var isCloudConfigured: Bool { serviceClient(for: .cloudService) != nil }
+    var isMacConfigured: Bool { serviceClient(for: .macService) != nil }
+    var hasAnyService: Bool { isCloudConfigured || isMacConfigured }
+
     @discardableResult
-    func checkService() async -> ServiceStatus {
-        guard let client = serviceClient() else {
-            serviceStatus = .notConfigured
-            return serviceStatus
+    func checkService() async -> ServiceStatus { await checkService(.macService) }
+
+    @discardableResult
+    func checkService(_ kind: DownloadProviderKind) async -> ServiceStatus {
+        guard let client = serviceClient(for: kind) else {
+            setStatus(.notConfigured, for: kind)
+            return .notConfigured
         }
-        serviceStatus = .checking
+        setStatus(.checking, for: kind)
+        let status: ServiceStatus
         do {
-            serviceStatus = .online(try await client.health())
+            status = .online(try await client.health())
         } catch {
-            serviceStatus = .offline(error.localizedDescription)
+            status = .offline(error.localizedDescription)
         }
-        return serviceStatus
+        setStatus(status, for: kind)
+        return status
+    }
+
+    private func setStatus(_ status: ServiceStatus, for kind: DownloadProviderKind) {
+        if kind == .cloudService { cloudStatus = status } else { serviceStatus = status }
     }
 
     // MARK: - Analysis
@@ -127,16 +156,29 @@ final class DownloadManager {
             throw DownloadError.unsupported(link.problem ?? "Link wird nicht unterstützt.")
         }
         if link.kind.requiresMediaService {
-            guard let client = serviceClient() else { throw DownloadError.serviceRequired(link.platform?.displayName ?? "Plattform") }
-            do {
-                let analysis = try await client.analyze(url: url.absoluteString)
-                if case .online = serviceStatus {} else { Task { await checkService() } }
-                return (link, .service(analysis))
-            } catch let error as MediaServiceError {
-                if case .unreachable(let reason) = error { serviceStatus = .offline(reason) }
-                throw error
+            // Cloud first (works without the Mac), the Mac only as fallback.
+            let routes = ProviderRouting.routes(for: link, cloudConfigured: isCloudConfigured, macConfigured: isMacConfigured)
+            guard !routes.isEmpty else { throw DownloadError.serviceRequired(link.platform?.displayName ?? "Plattform") }
+            var lastError: Error = DownloadError.serviceRequired(link.platform?.displayName ?? "Plattform")
+            for route in routes {
+                let kind: DownloadProviderKind = route == .cloudService ? .cloudService : .macService
+                guard let client = serviceClient(for: kind) else { continue }
+                do {
+                    let analysis = try await client.analyze(url: url.absoluteString)
+                    lastAnalysisProvider = kind
+                    setStatus(.online(MediaServiceHealth.placeholder), for: kind)
+                    return (link, .service(analysis))
+                } catch let error as MediaServiceError {
+                    lastError = error
+                    // Only an unreachable service is a reason to try the next provider; a platform
+                    // refusal (login wall, bot check, DRM) would be the same everywhere.
+                    if case .unreachable(let reason) = error { setStatus(.offline(reason), for: kind); continue }
+                    throw error
+                }
             }
+            throw lastError
         }
+        lastAnalysisProvider = .nativeDirect
         return (link, .direct(try await probeDirect(url)))
     }
 
@@ -219,8 +261,10 @@ final class DownloadManager {
 
     @discardableResult
     func enqueueService(_ analysis: MediaServiceAnalysis, format: MediaServiceFormat, container: String, rights: RightsBasis,
-                        link: LinkAnalysis, accountID: UUID?, postID: UUID?, exportToPhotos: Bool) -> DownloadJob {
-        let job = DownloadJob(sourceURL: link.originalText.trimmingCharacters(in: .whitespacesAndNewlines), provider: .macService)
+                        link: LinkAnalysis, accountID: UUID?, postID: UUID?, exportToPhotos: Bool,
+                        provider: DownloadProviderKind? = nil) -> DownloadJob {
+        let kind = provider ?? (lastAnalysisProvider.isService ? lastAnalysisProvider : .macService)
+        let job = DownloadJob(sourceURL: link.originalText.trimmingCharacters(in: .whitespacesAndNewlines), provider: kind)
         job.normalizedURLString = analysis.webpageURL ?? analysis.url
         job.platformRaw = link.platform?.rawValue ?? analysis.platform
         job.linkKindRaw = link.kind.rawValue
@@ -266,7 +310,7 @@ final class DownloadManager {
             }
             job.state = .downloading
             startTransfer(job, request: URLRequest(url: url))
-        case .macService:
+        case .macService, .cloudService:
             startServiceJob(job)
         }
         try? context.save()
@@ -281,7 +325,7 @@ final class DownloadManager {
     }
 
     private func startServiceJob(_ job: DownloadJob) {
-        guard let client = serviceClient() else {
+        guard let client = serviceClient(for: job.provider) else {
             fail(job, DownloadError.serviceRequired(SocialPlatform(storedValue: job.platformRaw).displayName).localizedDescription)
             return
         }
@@ -343,7 +387,7 @@ final class DownloadManager {
         pollTasks[job.id] = nil
         transferTasks[job.id]?.cancel()
         transferTasks[job.id] = nil
-        if job.provider == .macService, !job.remoteJobID.isEmpty, let client = serviceClient() {
+        if job.provider.isService, !job.remoteJobID.isEmpty, let client = serviceClient(for: job.provider) {
             let remote = job.remoteJobID
             Task { _ = try? await client.cancel(id: remote); try? await client.delete(id: remote) }
         }
@@ -496,7 +540,7 @@ final class DownloadManager {
             let result = try await mediaStore.importFile(at: named, displayName: "\(title).\(ext)", origin: .download, folder: .downloads,
                                                          moveFile: true, sourceURL: job.sourceURLString, context: context)
             let asset = result.asset
-            if job.provider == .macService, let client = serviceClient() {
+            if job.provider.isService, let client = serviceClient(for: job.provider) {
                 let remote = job.remoteJobID
                 Task { try? await client.delete(id: remote) }
             }

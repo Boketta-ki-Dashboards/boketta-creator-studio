@@ -4,66 +4,79 @@ import UniformTypeIdentifiers
 import UIKit
 import CreatorStudioCore
 
+/// Personal prompt library (0.3): your own templates – name, text, copy. Levels, variables,
+/// versions and recommendations still exist, but only under "Erweitert" in a template.
 struct PromptLibraryView: View {
     @Environment(\.modelContext) private var context
-    @Query(sort: \PromptTemplate.title) private var templates: [PromptTemplate]
+    @Query(sort: \PromptTemplate.updatedAt, order: .reverse) private var templates: [PromptTemplate]
     @Query(sort: \PromptFolder.sortIndex) private var folders: [PromptFolder]
+    @Query(sort: \ContentFormat.sortIndex) private var formats: [ContentFormat]
     @State private var search = ""
-    @State private var scopeFilter: PromptScope?
     @State private var folderFilter: UUID?
+    @State private var formatFilter: UUID?
     @State private var favoritesOnly = false
     @State private var showsArchived = false
+    @State private var showsSamples = false
     @State private var newTemplate: PromptTemplate?
     @State private var showsFolderEditor = false
     @State private var showsImporter = false
     @State private var exportURL: URL?
     @State private var message: String?
+    @State private var pendingDelete: PromptTemplate?
 
     private var visible: [PromptTemplate] {
         templates.filter { t in
             t.isArchived == showsArchived
-                && (scopeFilter == nil || t.scope == scopeFilter)
+                && (showsSamples || !t.isSample)
                 && (folderFilter == nil || t.folder?.id == folderFilter)
+                && (formatFilter == nil || t.formatID == formatFilter)
                 && (!favoritesOnly || t.isFavorite)
                 && (search.isEmpty || t.title.localizedCaseInsensitiveContains(search) || t.body.localizedCaseInsensitiveContains(search)
-                    || t.tags.contains { $0.localizedCaseInsensitiveContains(search) } || t.categoryName.localizedCaseInsensitiveContains(search))
+                    || t.categoryName.localizedCaseInsensitiveContains(search))
         }
-        .sorted { ($0.isFavorite ? 0 : 1, $0.title) < ($1.isFavorite ? 0 : 1, $1.title) }
+        .sorted { ($0.isFavorite ? 0 : 1, $0.updatedAt.timeIntervalSince1970 * -1) < ($1.isFavorite ? 0 : 1, $1.updatedAt.timeIntervalSince1970 * -1) }
+    }
+
+    private var hiddenSamples: Int { templates.filter { $0.isSample && !$0.isArchived }.count }
+    private var usedFormats: [ContentFormat] {
+        let ids = Set(templates.compactMap(\.formatID))
+        return formats.filter { ids.contains($0.id) }
     }
 
     var body: some View {
         List {
             Section {
-                PageHeader(eyebrow: "Prompt Manager", title: "Prompts.", accent: "Einmal schreiben.",
-                           subtitle: "A Bibliothek · B Account-Standards · C Serien-Standards · D gespeicherte Beitrags-Prompts")
+                PageHeader(eyebrow: "Prompt-Bibliothek", title: "Meine Prompts.", accent: nil,
+                           subtitle: "Eigene Vorlagen speichern, mit einem Tipp kopieren oder in einen Beitrag übernehmen.")
                     .listRowBackground(Color.clear)
                 filters.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 if let message { NoticeBanner(text: message).listRowBackground(Color.clear) }
             }
             if visible.isEmpty {
-                EmptyStateView(symbol: "text.quote", title: "Keine Vorlagen", message: "Lege eine Vorlage an oder ändere die Filter.",
+                EmptyStateView(symbol: "text.quote", title: templates.isEmpty || (hiddenSamples == templates.count) ? "Noch keine eigenen Vorlagen" : "Keine Treffer",
+                               message: "Tipp: Lass dir in ChatGPT oder Claude eine Vorlage erstellen und füge sie hier ein – fertig.",
                                actionTitle: "Neue Vorlage", action: createTemplate)
                     .listRowBackground(Color.clear)
             }
-            ForEach(groupedFolders, id: \.0) { title, items in
-                Section(title) {
-                    ForEach(items) { template in
-                        NavigationLink(value: template) { PromptRow(template: template) }
-                            .swipeActions(edge: .leading) {
-                                Button("Kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = template.body; Haptics.success() }.tint(Theme.mint)
-                                Button(template.isFavorite ? "Kein Favorit" : "Favorit", systemImage: "star") { template.isFavorite.toggle() }.tint(.yellow)
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button("Löschen", systemImage: "trash", role: .destructive) { context.delete(template) }
-                                Button(template.isArchived ? "Zurückholen" : "Archivieren", systemImage: "archivebox") { template.isArchived.toggle() }.tint(Theme.warning)
-                                Button("Duplizieren", systemImage: "plus.square.on.square") { PromptComposer.duplicate(template, in: context) }.tint(Theme.info)
-                            }
+            ForEach(visible) { template in
+                NavigationLink(value: template) { SimplePromptRow(template: template) }
+                    .swipeActions(edge: .leading) {
+                        Button("Kopieren", systemImage: "doc.on.doc") { copy(template) }.tint(Theme.mint)
+                        Button(template.isFavorite ? "Kein Favorit" : "Favorit", systemImage: "star") { template.isFavorite.toggle() }.tint(.yellow)
                     }
-                }
+                    .swipeActions(edge: .trailing) {
+                        Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = template }
+                        Button(template.isArchived ? "Zurückholen" : "Archivieren", systemImage: "archivebox") { template.isArchived.toggle() }.tint(Theme.warning)
+                        Button("Duplizieren", systemImage: "plus.square.on.square") { PromptComposer.duplicate(template, in: context) }.tint(Theme.info)
+                    }
+            }
+            if hiddenSamples > 0 && !showsSamples {
+                Button("\(hiddenSamples) ausgeblendete Beispielvorlage(n) anzeigen") { showsSamples = true }
+                    .font(.footnote).listRowBackground(Color.clear)
             }
         }
         .bokettaScreen()
-        .searchable(text: $search, prompt: "Titel, Inhalt, Tags")
+        .searchable(text: $search, prompt: "Name oder Inhalt")
         .navigationTitle("Prompts")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -71,15 +84,30 @@ struct PromptLibraryView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Neuer Ordner", systemImage: "folder.badge.plus") { showsFolderEditor = true }
+                    Toggle("Beispielvorlagen anzeigen", isOn: $showsSamples)
+                    Button("Beispielvorlagen hinzufügen", systemImage: "sparkles.rectangle.stack") {
+                        Seeder.addSampleTemplates(context: context)
+                        showsSamples = true
+                    }
+                    Toggle("Archiv anzeigen", isOn: $showsArchived)
+                    Divider()
                     Button("Importieren (JSON)", systemImage: "square.and.arrow.down") { showsImporter = true }
                     Button("Sichtbare exportieren (JSON)", systemImage: "square.and.arrow.up") { export() }
-                    Toggle("Archiv anzeigen", isOn: $showsArchived)
                 } label: { Label("Mehr", systemImage: "ellipsis.circle") }
             }
         }
-        .navigationDestination(item: $newTemplate) { PromptEditorView(template: $0) }
+        .navigationDestination(item: $newTemplate) { SimplePromptEditorView(template: $0) }
         .sheet(isPresented: $showsFolderEditor) { PromptFolderEditor() }
         .sheet(item: Binding(get: { exportURL.map(ShareItem.init) }, set: { exportURL = $0?.url })) { ShareSheet(items: [$0.url]) }
+        .confirmationDialog("Vorlage löschen?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                if let pendingDelete { context.delete(pendingDelete) }
+                pendingDelete = nil
+            }
+        } message: {
+            Text("Bereits in Beiträgen gespeicherte Prompts bleiben unverändert.")
+        }
         .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
             let scoped = url.startAccessingSecurityScopedResource()
@@ -93,48 +121,45 @@ struct PromptLibraryView: View {
         }
     }
 
-    private var groupedFolders: [(String, [PromptTemplate])] {
-        let grouped = Dictionary(grouping: visible) { $0.folder?.name ?? "Ohne Ordner" }
-        return grouped.keys.sorted().map { ($0, grouped[$0] ?? []) }
+    private var filters: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                Button { favoritesOnly = false; folderFilter = nil; formatFilter = nil } label: {
+                    Chip(title: "Alle", isSelected: !favoritesOnly && folderFilter == nil && formatFilter == nil)
+                }.buttonStyle(.plain)
+                Button { favoritesOnly.toggle() } label: { Chip(title: "Favoriten", symbol: "star", isSelected: favoritesOnly) }.buttonStyle(.plain)
+                ForEach(folders) { folder in
+                    Button { folderFilter = folderFilter == folder.id ? nil : folder.id } label: {
+                        Chip(title: folder.name, symbol: folder.symbolName, colorHex: folder.colorHex, isSelected: folderFilter == folder.id)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { Button("Ordner löschen", systemImage: "trash", role: .destructive) { context.delete(folder) } }
+                }
+                ForEach(usedFormats) { format in
+                    Button { formatFilter = formatFilter == format.id ? nil : format.id } label: {
+                        Chip(title: format.name, symbol: format.symbolName, isSelected: formatFilter == format.id)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, Theme.Spacing.page)
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
     }
 
-    private var filters: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    Button { scopeFilter = nil } label: { Chip(title: "Alle Ebenen", isSelected: scopeFilter == nil) }.buttonStyle(.plain)
-                    ForEach(PromptScope.allCases) { scope in
-                        Button { scopeFilter = scope } label: { Chip(title: "\(scope.levelLetter) · \(scope.displayName)", isSelected: scopeFilter == scope) }
-                            .buttonStyle(.plain)
-                    }
-                    Button { favoritesOnly.toggle() } label: { Chip(title: "Favoriten", symbol: "star", isSelected: favoritesOnly) }.buttonStyle(.plain)
-                }
-                .padding(.horizontal, Theme.Spacing.page)
-            }
-            if !folders.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        Button { folderFilter = nil } label: { Chip(title: "Alle Ordner", symbol: "folder", isSelected: folderFilter == nil) }.buttonStyle(.plain)
-                        ForEach(folders) { folder in
-                            Button { folderFilter = folder.id } label: {
-                                Chip(title: folder.name, symbol: folder.symbolName, colorHex: folder.colorHex, isSelected: folderFilter == folder.id)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu { Button("Ordner löschen", systemImage: "trash", role: .destructive) { context.delete(folder) } }
-                        }
-                    }
-                    .padding(.horizontal, Theme.Spacing.page)
-                }
-            }
-        }
-        .padding(.vertical, 4)
+    private func copy(_ template: PromptTemplate) {
+        UIPasteboard.general.string = template.body
+        template.usageCount += 1
+        Haptics.success()
+        message = "„\(template.title)“ kopiert"
     }
 
     private func createTemplate() {
-        let template = PromptTemplate(title: "Neue Vorlage", body: "Thema: [THEMA]\nAccount: [ACCOUNT]\n", scope: .library, purpose: .master)
+        let template = PromptTemplate(title: "", body: "", scope: .library, purpose: .master)
         template.folder = folders.first { $0.id == folderFilter }
+        template.formatID = formatFilter
         context.insert(template)
-        template.commitVersion(note: "Erstellt")
         newTemplate = template
     }
 
@@ -147,6 +172,177 @@ struct PromptLibraryView: View {
         } catch {
             message = error.localizedDescription
         }
+    }
+}
+
+struct SimplePromptRow: View {
+    var template: PromptTemplate
+    @State private var copied = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            SymbolTile(symbol: template.symbolName, colorHex: template.colorHex, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(template.title.isEmpty ? "Ohne Namen" : template.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    if template.isFavorite { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
+                    if template.isSample { Badge(text: "Beispiel", color: Theme.sub) }
+                }
+                Text(template.body.isEmpty ? "Noch kein Text" : template.body).font(.caption).foregroundStyle(Theme.sub).lineLimit(2)
+                if let account = template.account { Text(account.displayName).font(.caption2).foregroundStyle(Theme.micro) }
+            }
+            Spacer(minLength: 4)
+            Button {
+                UIPasteboard.general.string = template.body
+                template.usageCount += 1
+                Haptics.success()
+                withAnimation { copied = true }
+                Task { try? await Task.sleep(for: .seconds(1.4)); withAnimation { copied = false } }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 34, height: 34)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(Theme.mint)
+            .accessibilityLabel(copied ? "Kopiert" : "Prompt kopieren")
+            .disabled(template.body.isEmpty)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// Default editor: name, text, optional assignments. Saving a changed text records a version,
+/// so prompts already stored in posts never change.
+struct SimplePromptEditorView: View {
+    @Bindable var template: PromptTemplate
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \SocialAccount.sortIndex) private var accounts: [SocialAccount]
+    @Query(sort: \ContentFormat.sortIndex) private var formats: [ContentFormat]
+    @Query(sort: \ContentSeries.name) private var seriesList: [ContentSeries]
+    @Query(sort: \ContentCategory.sortIndex) private var categories: [ContentCategory]
+    @Query(sort: \PromptFolder.sortIndex) private var folders: [PromptFolder]
+    @State private var showsFullscreen = false
+    @State private var showsAdvanced = false
+    @State private var showsAppearance = false
+    @State private var savedNote: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    TextField("Name der Vorlage", text: $template.title).font(.title3.weight(.semibold))
+                    Button { template.isFavorite.toggle() } label: { Image(systemName: template.isFavorite ? "star.fill" : "star") }
+                        .foregroundStyle(.yellow).accessibilityLabel("Favorit")
+                }
+                .bokettaField()
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Label("Prompt", systemImage: "text.quote").font(.headline).foregroundStyle(Theme.ink)
+                        Spacer()
+                        Button {
+                            if let pasted = UIPasteboard.general.string { template.body = template.body.isEmpty ? pasted : template.body + "\n" + pasted }
+                        } label: { Image(systemName: "doc.on.clipboard") }
+                            .buttonStyle(.boketta(.secondary, compact: true)).accessibilityLabel("Einfügen")
+                        CopyButton(text: template.body, label: "Prompt kopieren", compact: true)
+                        Button { showsFullscreen = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                            .buttonStyle(.boketta(.secondary, compact: true)).accessibilityLabel("Vollbild")
+                    }
+                    TextEditor(text: $template.body)
+                        .frame(minHeight: 320)
+                        .scrollContentBackground(.hidden)
+                        .bokettaField()
+                    Text("\(template.body.count.formatted()) Zeichen · Platzhalter sind optional").font(.caption).foregroundStyle(Theme.sub)
+                }
+                .glassCard(padding: 14)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Optional zuordnen").font(.headline).foregroundStyle(Theme.ink)
+                    FlowLayout(spacing: 8) {
+                        Menu {
+                            Picker("Account", selection: Binding(get: { template.account?.id }, set: { id in template.account = accounts.first { $0.id == id } })) {
+                                Text("Kein Account").tag(UUID?.none)
+                                ForEach(accounts.filter { !$0.isArchived }) { Text($0.displayName).tag(Optional($0.id)) }
+                            }
+                        } label: { Chip(title: template.account?.displayName ?? "Account", symbol: "person.crop.circle", isSelected: template.account != nil) }
+                        Menu {
+                            Picker("Format", selection: $template.formatID) {
+                                Text("Kein Format").tag(UUID?.none)
+                                ForEach(formats.filter { !$0.isArchived }) { Label($0.name, systemImage: $0.symbolName).tag(Optional($0.id)) }
+                            }
+                        } label: {
+                            let format = formats.first { $0.id == template.formatID }
+                            Chip(title: format?.name ?? "Format", symbol: format?.symbolName ?? "film", isSelected: format != nil)
+                        }
+                        Menu {
+                            Picker("Serie", selection: Binding(get: { template.series?.id }, set: { id in template.series = seriesList.first { $0.id == id } })) {
+                                Text("Keine Serie").tag(UUID?.none)
+                                ForEach(seriesList.filter { !$0.isArchived }) { Text($0.name).tag(Optional($0.id)) }
+                            }
+                        } label: { Chip(title: template.series?.name ?? "Serie", symbol: "square.stack.3d.up", isSelected: template.series != nil) }
+                        Menu {
+                            Picker("Kategorie", selection: Binding(get: { template.categoryID }, set: { id in
+                                template.categoryID = id
+                                template.categoryName = categories.first { $0.id == id }?.name ?? ""
+                            })) {
+                                Text("Keine Kategorie").tag(UUID?.none)
+                                ForEach(categories.filter { !$0.isArchived }) { Text($0.name).tag(Optional($0.id)) }
+                            }
+                        } label: {
+                            Chip(title: categories.first { $0.id == template.categoryID }?.name ?? "Kategorie", symbol: "tag", isSelected: template.categoryID != nil)
+                        }
+                        Menu {
+                            Picker("Ordner", selection: Binding(get: { template.folder?.id }, set: { id in template.folder = folders.first { $0.id == id } })) {
+                                Text("Ohne Ordner").tag(UUID?.none)
+                                ForEach(folders) { Label($0.name, systemImage: $0.symbolName).tag(Optional($0.id)) }
+                            }
+                        } label: { Chip(title: template.folder?.name ?? "Ordner", symbol: "folder", isSelected: template.folder != nil) }
+                    }
+                    DisclosureGroup("Farbe & Symbol", isExpanded: $showsAppearance) {
+                        AppearanceEditor(symbolName: $template.symbolName, colorHex: $template.colorHex).padding(.top, 8)
+                    }
+                    .tint(Theme.mint)
+                }
+                .glassCard()
+
+                Button { showsAdvanced = true } label: {
+                    Label("Erweitert: Ebenen, Variablen, Versionen, Prompt-Builder", systemImage: "slider.horizontal.below.square.filled.and.square")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.boketta(.ghost))
+                if let savedNote { NoticeBanner(text: savedNote, symbol: "checkmark.circle") }
+            }
+            .pageWidth(820)
+            .padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .bokettaScreen()
+        .navigationTitle(template.title.isEmpty ? "Neue Vorlage" : template.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Speichern") { save(); savedNote = "Gespeichert (Version \(template.currentVersion))" }
+            }
+        }
+        .navigationDestination(isPresented: $showsAdvanced) { PromptEditorView(template: template) }
+        .fullScreenCover(isPresented: $showsFullscreen) { FullscreenTextEditor(title: "Prompt", text: $template.body, limit: nil) }
+        .onDisappear { save() }
+    }
+
+    private func save() {
+        if template.title.trimmingCharacters(in: .whitespaces).isEmpty {
+            if template.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // Nothing entered: discard the empty draft instead of leaving "Ohne Namen" behind.
+                if template.versions?.isEmpty ?? true { context.delete(template) }
+                try? context.save()
+                return
+            }
+            template.title = String(template.body.split(separator: "\n").first ?? "Vorlage").prefix(60).trimmingCharacters(in: .whitespaces)
+        }
+        template.isSample = false
+        template.updatedAt = Date()
+        template.commitVersion(note: "Gespeichert")
+        try? context.save()
     }
 }
 

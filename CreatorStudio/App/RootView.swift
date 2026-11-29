@@ -207,10 +207,10 @@ extension View {
     func appDestinations() -> some View {
         self
             .navigationDestination(for: AppModule.self) { ModuleView(module: $0) }
-            .navigationDestination(for: ContentPost.self) { PostDetailView(post: $0) }
+            .navigationDestination(for: ContentPost.self) { PostEditorView(post: $0, presentedAsSheet: false) }
             .navigationDestination(for: SocialAccount.self) { AccountDetailView(account: $0) }
             .navigationDestination(for: ContentSeries.self) { SeriesDetailView(series: $0) }
-            .navigationDestination(for: PromptTemplate.self) { PromptEditorView(template: $0) }
+            .navigationDestination(for: PromptTemplate.self) { SimplePromptEditorView(template: $0) }
             .navigationDestination(for: ContentIdea.self) { IdeaDetailView(idea: $0) }
             .navigationDestination(for: MediaAsset.self) { MediaDetailView(asset: $0) }
     }
@@ -225,50 +225,66 @@ struct AppSheetView: View {
     var body: some View {
         switch sheet {
         case .newPost(let date, let accountID):
-            NewPostSheet(initialDate: date, accountID: accountID)
+            PostEditorSheet(postID: nil, initialDate: date, accountID: accountID)
         case .quickIdea:
             QuickIdeaSheet()
         case .uploadAssistant(let id):
             ModelLookup(id: id, type: ContentPost.self) { post in
                 UploadAssistantView(post: post)
+                    .presentationSizing(.page)
             }
         case .postEditor(let id):
             ModelLookup(id: id, type: ContentPost.self) { post in
-                NavigationStack {
-                    PostDetailView(post: post)
-                        .appDestinations()
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fertig") { dismiss() } } }
-                }
+                PostEditorSheet(postID: post.id)
             }
         }
     }
 }
 
-/// Loads a model by UUID (deep links, notifications).
+/// Loads a model by UUID (deep links, notifications). Resolved once – the former version
+/// fetched every object of the type on each render (measurable cost with many posts).
 struct ModelLookup<Model: PersistentModel, Content: View>: View {
     var id: UUID
     var type: Model.Type
     @ViewBuilder var content: (Model) -> Content
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @State private var resolved: Model?
+    @State private var didResolve = false
 
     var body: some View {
-        if let model = find() {
-            content(model)
-        } else {
-            VStack(spacing: 16) {
-                EmptyStateView(symbol: "questionmark.folder", title: "Nicht gefunden", message: "Der Eintrag wurde gelöscht oder ist nicht mehr vorhanden.")
-                Button("Schließen") { dismiss() }.buttonStyle(.bokettaSecondary)
+        Group {
+            if let resolved {
+                content(resolved)
+            } else if didResolve {
+                VStack(spacing: 16) {
+                    EmptyStateView(symbol: "questionmark.folder", title: "Nicht gefunden", message: "Der Eintrag wurde gelöscht oder ist nicht mehr vorhanden.")
+                    Button("Schließen") { dismiss() }.buttonStyle(.bokettaSecondary)
+                }
+                .padding()
+            } else {
+                ProgressView()
             }
-            .padding()
+        }
+        .onAppear {
+            guard !didResolve else { return }
+            resolved = find()
+            didResolve = true
         }
     }
 
     private func find() -> Model? {
-        let all = (try? context.fetch(FetchDescriptor<Model>())) ?? []
-        return all.first { model in
-            (model as? ContentPost)?.id == id || (model as? SocialAccount)?.id == id || (model as? MediaAsset)?.id == id
+        let target = id
+        if Model.self == ContentPost.self {
+            return (try? context.fetch(FetchDescriptor<ContentPost>(predicate: #Predicate { $0.id == target })))?.first as? Model
         }
+        if Model.self == SocialAccount.self {
+            return (try? context.fetch(FetchDescriptor<SocialAccount>(predicate: #Predicate { $0.id == target })))?.first as? Model
+        }
+        if Model.self == MediaAsset.self {
+            return (try? context.fetch(FetchDescriptor<MediaAsset>(predicate: #Predicate { $0.id == target })))?.first as? Model
+        }
+        return nil
     }
 }
 

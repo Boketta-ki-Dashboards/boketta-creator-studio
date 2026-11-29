@@ -1,0 +1,11 @@
+{
+  "name": "boketta-connect",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Private OAuth broker for Boketta Creator Studio (TikTok Login Kit for Web). Keeps the client secret out of the app.",
+  "scripts": {
+    "test": "node --test test/worker.test.js",
+    "deploy": "npx wrangler@4 deploy"
+  }
+}

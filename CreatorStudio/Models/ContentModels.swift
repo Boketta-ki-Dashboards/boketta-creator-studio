@@ -11,6 +11,7 @@ final class ContentFormat {
     var defaultPlatformRaw: String = ""
     var sortIndex: Int = 0
     var isArchived: Bool = false
+    var defaultAIDisclosureRaw: String = ""
 
     @Relationship(deleteRule: .nullify, inverse: \ContentPost.format) var posts: [ContentPost]? = []
     @Relationship(deleteRule: .nullify, inverse: \ContentSeries.format) var series: [ContentSeries]? = []
@@ -23,6 +24,11 @@ final class ContentFormat {
         self.colorHex = colorHex
         self.sortIndex = sortIndex
         self.defaultPlatformRaw = defaultPlatform?.rawValue ?? ""
+    }
+
+    var defaultAIDisclosure: AIDisclosure {
+        get { AIDisclosure(rawValue: defaultAIDisclosureRaw) ?? .unset }
+        set { defaultAIDisclosureRaw = newValue.rawValue }
     }
 }
 
@@ -103,6 +109,16 @@ final class ContentPost {
     var isArchived: Bool = false
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
+    // Schema V2 (0.3): AI label, upload hand-off state and stored upload wishes.
+    var aiDisclosureRaw: String = ""
+    var uploadStateRaw: String = ""
+    var publishPreferencesData: Data = Data()
+    var handoffAt: Date?
+    var handoffChannel: String = ""
+    var handoffMessage: String = ""
+    var tiktokPublishID: String = ""
+    var externalVideoID: String = ""
+    var masterPromptUpdatedAt: Date?
 
     var account: SocialAccount?
     var format: ContentFormat?
@@ -174,6 +190,43 @@ final class ContentPost {
     }
 
     func touch() { updatedAt = Date() }
+
+    // MARK: 0.3 workflow
+
+    var aiDisclosure: AIDisclosure {
+        get { AIDisclosure(rawValue: aiDisclosureRaw) ?? .unset }
+        set { aiDisclosureRaw = newValue.rawValue }
+    }
+
+    /// Post value, otherwise series → format → account default.
+    var effectiveAIDisclosure: AIDisclosure {
+        AIDisclosure.resolve(post: aiDisclosure, series: series?.defaultAIDisclosure, format: format?.defaultAIDisclosure,
+                             account: account?.defaultAIDisclosure)
+    }
+
+    var publishPreferences: PublishPreferences {
+        get { PublishPreferences.decode(publishPreferencesData) }
+        set { publishPreferencesData = newValue.encoded() }
+    }
+
+    var storedUploadState: UploadState? { UploadState(rawValue: uploadStateRaw) }
+
+    var uploadState: UploadState {
+        UploadStateResolver.effective(stored: storedUploadState, isPublished: isPublished, isProductionReady: isReady,
+                                      isScheduled: scheduledAt != nil)
+    }
+
+    /// Media in slideshow order (persisted per asset).
+    var orderedMedia: [MediaAsset] {
+        SlideOrder.sorted(media ?? [], position: \.postSortIndex, fallback: \.importedAt)
+    }
+
+    var completeness: PostCompleteness {
+        PostCompleteness(hasPrompt: !masterPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                         mediaCount: (media ?? []).count,
+                         hasCaption: !caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                         isScheduled: scheduledAt != nil, isProductionReady: isReady, aiDisclosure: effectiveAIDisclosure)
+    }
 }
 
 @Model
@@ -198,9 +251,15 @@ final class ContentSeries {
     var isArchived: Bool = false
     var sortIndex: Int = 0
     var createdAt: Date = Date()
+    var defaultAIDisclosureRaw: String = ""
 
     var account: SocialAccount?
     var format: ContentFormat?
+
+    var defaultAIDisclosure: AIDisclosure {
+        get { AIDisclosure(rawValue: defaultAIDisclosureRaw) ?? .unset }
+        set { defaultAIDisclosureRaw = newValue.rawValue }
+    }
 
     @Relationship(deleteRule: .nullify, inverse: \ContentPost.series) var episodes: [ContentPost]? = []
     @Relationship(deleteRule: .nullify, inverse: \ContentIdea.series) var ideas: [ContentIdea]? = []

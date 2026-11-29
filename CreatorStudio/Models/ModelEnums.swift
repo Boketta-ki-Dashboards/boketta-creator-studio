@@ -202,13 +202,31 @@ enum DownloadState: String, Codable, CaseIterable {
 enum DownloadProviderKind: String, Codable, CaseIterable {
     case nativeDirect
     case macService
+    /// 0.3: private media service container in the cloud (works without the Mac).
+    case cloudService
 
-    var displayName: String { self == .nativeDirect ? "Native iOS-Engine" : "Mac-Media-Service" }
-    var symbolName: String { self == .nativeDirect ? "iphone" : "laptopcomputer" }
+    var displayName: String {
+        switch self {
+        case .nativeDirect: return "Native iOS-Engine"
+        case .macService: return "Mac-Media-Service"
+        case .cloudService: return "Cloud-Media-Service"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .nativeDirect: return "iphone"
+        case .macService: return "laptopcomputer"
+        case .cloudService: return "cloud"
+        }
+    }
+
+    var isService: Bool { self != .nativeDirect }
 }
 
 enum MediaOperationKind: String, Codable, CaseIterable {
     case compress, convert, resize, trim, merge, removeAudio, extractAudio, volume, aspectRatio, thumbnail, exportPhotos, exportFiles
+    case anonymize, stabilize, subtitles
 
     var displayName: String {
         switch self {
@@ -224,6 +242,9 @@ enum MediaOperationKind: String, Codable, CaseIterable {
         case .thumbnail: return "Thumbnail"
         case .exportPhotos: return "Export in Fotos"
         case .exportFiles: return "Export in Dateien"
+        case .anonymize: return "Gesichter anonymisiert"
+        case .stabilize: return "Stabilisiert"
+        case .subtitles: return "Untertitel eingebrannt"
         }
     }
 }
