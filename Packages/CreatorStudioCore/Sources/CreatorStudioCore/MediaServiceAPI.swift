@@ -14,9 +14,29 @@ public struct MediaServiceHealth: Codable, Equatable, Sendable {
     public var javascriptRuntime: String?
     public var supportedPlatforms: [String]
     public var activeJobs: Int
+    /// "local" (Mac) or "cloud" (container) – nil for 0.2 services.
+    public var mode: String?
+
+    /// Used when a successful analysis proves the service is up but no health payload is at hand.
+    public static let placeholder = MediaServiceHealth(status: "ok", version: "", ytDlpVersion: nil, ffmpegAvailable: true,
+                                                       ffprobeAvailable: true, javascriptRuntime: nil, supportedPlatforms: [],
+                                                       activeJobs: 0, mode: nil)
+
+    public init(status: String, version: String, ytDlpVersion: String?, ffmpegAvailable: Bool, ffprobeAvailable: Bool,
+                javascriptRuntime: String?, supportedPlatforms: [String], activeJobs: Int, mode: String? = nil) {
+        self.status = status
+        self.version = version
+        self.ytDlpVersion = ytDlpVersion
+        self.ffmpegAvailable = ffmpegAvailable
+        self.ffprobeAvailable = ffprobeAvailable
+        self.javascriptRuntime = javascriptRuntime
+        self.supportedPlatforms = supportedPlatforms
+        self.activeJobs = activeJobs
+        self.mode = mode
+    }
 
     enum CodingKeys: String, CodingKey {
-        case status, version
+        case status, version, mode
         case ytDlpVersion = "yt_dlp_version"
         case ffmpegAvailable = "ffmpeg_available"
         case ffprobeAvailable = "ffprobe_available"

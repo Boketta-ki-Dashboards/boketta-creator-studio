@@ -10,4 +10,11 @@ BUNDLE_ID_PREFIX = de.boketta
 PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).creatorstudio
 DEVELOPMENT_TEAM =
 
+// TikTok Share Kit (optional, see docs/TIKTOK_SHARE_KIT.md). The client key is public by
+// design (it is part of every TikTok-enabled app); the client secret never goes here.
+// "notconfigured" keeps the URL scheme valid and disables the Share Kit button.
+TIKTOK_CLIENT_KEY = notconfigured
+// Return URL registered for Share Kit – usually https://<your-connect-worker>/v1/share/tiktok/callback
+TIKTOK_SHARE_REDIRECT_URI =
+
 #include? "Local.xcconfig"

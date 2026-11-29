@@ -1,3 +1,8 @@
 // Copy to Configs/Local.xcconfig and fill in your values. Never commit Local.xcconfig.
 DEVELOPMENT_TEAM = YOURTEAMID
 BUNDLE_ID_PREFIX = com.yourname
+
+// Optional – TikTok Share Kit (docs/TIKTOK_SHARE_KIT.md):
+// TIKTOK_CLIENT_KEY = awxxxxxxxxxxxxxx
+// Note: xcconfig treats "//" as a comment, so the URL is split with $() as shown:
+// TIKTOK_SHARE_REDIRECT_URI = https:/$()/boketta-connect.YOURNAME.workers.dev/v1/share/tiktok/callback

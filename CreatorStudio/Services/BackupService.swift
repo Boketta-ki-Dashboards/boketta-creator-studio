@@ -79,6 +79,29 @@ struct BackupDocument: Codable {
     }
     struct Activity: Codable { var id: UUID, date: Date, kindRaw, title, detail: String, relatedID, postID: UUID? }
 
+    // 0.3 additions – optional, so 0.2 backups still restore and 0.2 ignores them.
+    struct PostV2: Codable {
+        var id: UUID, aiDisclosureRaw, uploadStateRaw: String, publishPreferencesData: Data, handoffAt: Date?
+        var handoffChannel, handoffMessage, tiktokPublishID, externalVideoID: String
+    }
+    struct DefaultAI: Codable { var id: UUID, kind, raw: String }
+    struct MediaPosition: Codable { var id: UUID, postSortIndex: Int }
+    struct TemplateV2: Codable { var id: UUID, isSample: Bool, formatID, categoryID: UUID? }
+    struct Campaign: Codable {
+        var id: UUID, name, objective: String, accountID, postID: UUID?, startDate: Date, endDate: Date?
+        var budget, spend: Double?, views, newFollowers: Int?, currencyCode, notes: String, createdAt, updatedAt: Date
+    }
+    struct SettingsV2: Codable {
+        var connectServiceURLString, cloudMediaServiceURLString: String, tiktokPlanningCaptionLimit: Int
+        var refreshStatsOnLaunch, copyCaptionBeforeTikTokHandoff, showAdvancedPromptFeatures: Bool
+    }
+    var postsV2: [PostV2]?
+    var defaultAI: [DefaultAI]?
+    var mediaPositions: [MediaPosition]?
+    var templatesV2: [TemplateV2]?
+    var campaigns: [Campaign]?
+    var settingsV2: SettingsV2?
+
     var accounts: [Account] = []
     var connections: [Connection] = []
     var postingTimes: [PostingTime] = []
@@ -228,7 +251,77 @@ enum BackupService {
         doc.activities = fetchAll(ActivityEntry.self, context).map {
             .init(id: $0.id, date: $0.date, kindRaw: $0.kindRaw, title: $0.title, detail: $0.detail, relatedID: $0.relatedID, postID: $0.post?.id)
         }
+        exportV2(into: &doc, context: context)
         return doc
+    }
+
+    private static func exportV2(into doc: inout BackupDocument, context: ModelContext) {
+        doc.postsV2 = fetchAll(ContentPost.self, context).map {
+            .init(id: $0.id, aiDisclosureRaw: $0.aiDisclosureRaw, uploadStateRaw: $0.uploadStateRaw, publishPreferencesData: $0.publishPreferencesData,
+                  handoffAt: $0.handoffAt, handoffChannel: $0.handoffChannel, handoffMessage: $0.handoffMessage,
+                  tiktokPublishID: $0.tiktokPublishID, externalVideoID: $0.externalVideoID)
+        }
+        var defaults: [BackupDocument.DefaultAI] = []
+        defaults += fetchAll(SocialAccount.self, context).filter { !$0.defaultAIDisclosureRaw.isEmpty }.map { .init(id: $0.id, kind: "account", raw: $0.defaultAIDisclosureRaw) }
+        defaults += fetchAll(ContentFormat.self, context).filter { !$0.defaultAIDisclosureRaw.isEmpty }.map { .init(id: $0.id, kind: "format", raw: $0.defaultAIDisclosureRaw) }
+        defaults += fetchAll(ContentSeries.self, context).filter { !$0.defaultAIDisclosureRaw.isEmpty }.map { .init(id: $0.id, kind: "series", raw: $0.defaultAIDisclosureRaw) }
+        doc.defaultAI = defaults
+        doc.mediaPositions = fetchAll(MediaAsset.self, context).filter { $0.postSortIndex != 0 }.map { .init(id: $0.id, postSortIndex: $0.postSortIndex) }
+        doc.templatesV2 = fetchAll(PromptTemplate.self, context).map { .init(id: $0.id, isSample: $0.isSample, formatID: $0.formatID, categoryID: $0.categoryID) }
+        doc.campaigns = fetchAll(AdCampaign.self, context).map {
+            .init(id: $0.id, name: $0.name, objective: $0.objective, accountID: $0.accountID, postID: $0.postID, startDate: $0.startDate,
+                  endDate: $0.endDate, budget: $0.budget, spend: $0.spend, views: $0.views, newFollowers: $0.newFollowers,
+                  currencyCode: $0.currencyCode, notes: $0.notes, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
+        }
+        if let s = fetchAll(AppSettings.self, context).first {
+            doc.settingsV2 = .init(connectServiceURLString: s.connectServiceURLString, cloudMediaServiceURLString: s.cloudMediaServiceURLString,
+                                   tiktokPlanningCaptionLimit: s.tiktokPlanningCaptionLimit, refreshStatsOnLaunch: s.refreshStatsOnLaunch,
+                                   copyCaptionBeforeTikTokHandoff: s.copyCaptionBeforeTikTokHandoff,
+                                   showAdvancedPromptFeatures: s.showAdvancedPromptFeatures)
+        }
+    }
+
+    /// Applies the 0.3 fields after the base restore (missing in 0.2 backups → defaults stay).
+    static func restoreV2(_ doc: BackupDocument, context: ModelContext) {
+        func index<T: PersistentModel>(_ type: T.Type, _ id: (T) -> UUID) -> [UUID: T] {
+            Dictionary(fetchAll(type, context).map { (id($0), $0) }, uniquingKeysWith: { a, _ in a })
+        }
+        let posts = index(ContentPost.self, \.id)
+        for v in doc.postsV2 ?? [] {
+            guard let p = posts[v.id] else { continue }
+            p.aiDisclosureRaw = v.aiDisclosureRaw; p.uploadStateRaw = v.uploadStateRaw; p.publishPreferencesData = v.publishPreferencesData
+            p.handoffAt = v.handoffAt; p.handoffChannel = v.handoffChannel; p.handoffMessage = v.handoffMessage
+            p.tiktokPublishID = v.tiktokPublishID; p.externalVideoID = v.externalVideoID
+        }
+        let accounts = index(SocialAccount.self, \.id), formats = index(ContentFormat.self, \.id), series = index(ContentSeries.self, \.id)
+        for d in doc.defaultAI ?? [] {
+            switch d.kind {
+            case "account": accounts[d.id]?.defaultAIDisclosureRaw = d.raw
+            case "format": formats[d.id]?.defaultAIDisclosureRaw = d.raw
+            case "series": series[d.id]?.defaultAIDisclosureRaw = d.raw
+            default: break
+            }
+        }
+        let media = index(MediaAsset.self, \.id)
+        for position in doc.mediaPositions ?? [] { media[position.id]?.postSortIndex = position.postSortIndex }
+        let templates = index(PromptTemplate.self, \.id)
+        for t in doc.templatesV2 ?? [] {
+            guard let m = templates[t.id] else { continue }
+            m.isSample = t.isSample; m.formatID = t.formatID; m.categoryID = t.categoryID
+        }
+        for c in doc.campaigns ?? [] {
+            let m = AdCampaign(name: c.name, accountID: c.accountID, postID: c.postID)
+            m.id = c.id; m.objective = c.objective; m.startDate = c.startDate; m.endDate = c.endDate; m.budget = c.budget; m.spend = c.spend
+            m.views = c.views; m.newFollowers = c.newFollowers; m.currencyCode = c.currencyCode; m.notes = c.notes
+            m.createdAt = c.createdAt; m.updatedAt = c.updatedAt
+            context.insert(m)
+        }
+        if let s = doc.settingsV2 {
+            let m = AppSettings.current(in: context)
+            m.connectServiceURLString = s.connectServiceURLString; m.cloudMediaServiceURLString = s.cloudMediaServiceURLString
+            m.tiktokPlanningCaptionLimit = s.tiktokPlanningCaptionLimit; m.refreshStatsOnLaunch = s.refreshStatsOnLaunch
+            m.copyCaptionBeforeTikTokHandoff = s.copyCaptionBeforeTikTokHandoff; m.showAdvancedPromptFeatures = s.showAdvancedPromptFeatures
+        }
     }
 
     static func encode(_ document: BackupDocument) throws -> Data {
@@ -319,6 +412,7 @@ enum BackupService {
         deleteAll(ProductionStatus.self, context)
         deleteAll(SocialAccount.self, context)
         deleteAll(SavedFilter.self, context)
+        deleteAll(AdCampaign.self, context)
         try context.save()
 
         var accounts: [UUID: SocialAccount] = [:]
@@ -490,6 +584,7 @@ enum BackupService {
             context.insert(m)
             m.post = a.postID.flatMap { posts[$0] }
         }
+        restoreV2(doc, context: context)
         ActivityLog.add(.imported, title: "Backup wiederhergestellt", detail: doc.summary, in: context)
         try context.save()
     }

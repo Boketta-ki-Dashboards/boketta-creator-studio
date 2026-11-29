@@ -12,6 +12,36 @@
 				<string>creatorstudio</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>tiktok-opensdk</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(TIKTOK_CLIENT_KEY)</string>
+			</array>
+		</dict>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).statsrefresh</string>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tiktokopensdk</string>
+		<string>tiktoksharesdk</string>
+		<string>snssdk1180</string>
+		<string>snssdk1233</string>
+		<string>tiktok</string>
+		<string>chatgpt</string>
+		<string>claude</string>
+	</array>
+	<key>TikTokClientKey</key>
+	<string>$(TIKTOK_CLIENT_KEY)</string>
+	<key>CreatorStudioShareRedirectURI</key>
+	<string>$(TIKTOK_SHARE_REDIRECT_URI)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

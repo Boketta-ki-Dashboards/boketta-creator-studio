@@ -60,6 +60,10 @@ enum KeychainStore {
     // Well-known keys
     static let mediaServiceToken = "media-service-token"
     static let youtubeAPIKey = "youtube-api-key"
+    /// App token for the Boketta Connect worker (TikTok login broker).
+    static let connectAppToken = "connect-app-token"
+    /// Token of the cloud media service container.
+    static let cloudMediaServiceToken = "cloud-media-service-token"
 }
 
 @MainActor

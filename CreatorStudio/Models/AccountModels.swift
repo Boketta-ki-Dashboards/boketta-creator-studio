@@ -31,6 +31,8 @@ final class SocialAccount {
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     @Attribute(.externalStorage) var profileImageData: Data?
+    /// Schema V2 (0.3): default AI label for new posts of this account.
+    var defaultAIDisclosureRaw: String = ""
 
     @Relationship(deleteRule: .nullify, inverse: \ContentPost.account) var posts: [ContentPost]? = []
     @Relationship(deleteRule: .cascade, inverse: \PostingTimePreset.account) var postingTimes: [PostingTimePreset]? = []
@@ -103,6 +105,23 @@ final class SocialAccount {
     }
 
     func touch() { updatedAt = Date() }
+
+    var defaultAIDisclosure: AIDisclosure {
+        get { AIDisclosure(rawValue: defaultAIDisclosureRaw) ?? .unset }
+        set { defaultAIDisclosureRaw = newValue.rawValue }
+    }
+
+    /// Second-latest snapshot – used for the "change since last value" badge.
+    var previousSnapshot: AccountMetricSnapshot? {
+        let sorted = sortedSnapshots
+        return sorted.count >= 2 ? sorted[sorted.count - 2] : nil
+    }
+
+    /// True only for a real OAuth connection whose token is stored in the Keychain.
+    var hasLiveConnection: Bool {
+        guard let connection, connection.isEnabled, connectionKind == .authenticated else { return false }
+        return platform != .tiktok || KeychainStore.has(connection.refreshCredentialKey) || KeychainStore.has(connection.credentialKey)
+    }
 }
 
 /// Connection state to an official platform API. Secrets live in the Keychain only
@@ -119,6 +138,13 @@ final class PlatformConnection {
     var tokenExpiresAt: Date?
     var isEnabled: Bool = true
     var account: SocialAccount?
+    // Schema V2 (0.3)
+    var refreshTokenExpiresAt: Date?
+    /// "cloud" = Boketta Connect worker, "mac" = optional Mac media service.
+    var brokerRaw: String = ""
+    var lastVideoSyncAt: Date?
+    var profileDisplayName: String = ""
+    var profileUsername: String = ""
 
     init(platform: SocialPlatform) {
         self.id = UUID()
@@ -127,6 +153,8 @@ final class PlatformConnection {
 
     var platform: SocialPlatform { SocialPlatform(storedValue: platformRaw) }
     var credentialKey: String { "platform-credential-\(id.uuidString)" }
+    var refreshCredentialKey: String { credentialKey + "-refresh" }
+    func hasScope(_ scope: TikTokScope) -> Bool { grantedScopes.contains(scope.rawValue) }
 }
 
 /// Account-level metric snapshot. Every value carries its source and capture time.

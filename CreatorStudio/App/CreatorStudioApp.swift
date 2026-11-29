@@ -23,12 +23,16 @@ struct CreatorStudioApp: App {
                 .environment(services.processing)
                 .environment(services.mediaStore)
                 .environment(services.network)
+                .environment(services.tiktok)
                 .modelContainer(services.container)
                 .onOpenURL { url in services.handle(url: url) }
                 .task { await services.didLaunch() }
         }
         .onChange(of: scenePhase) { _, phase in
             services.scenePhaseChanged(phase)
+        }
+        .backgroundTask(.appRefresh(AppServices.backgroundRefreshIdentifier)) {
+            await AppServices.performBackgroundRefresh()
         }
     }
 }

@@ -26,20 +26,8 @@ enum Seeder {
                 context.insert(ContentCategory(name: item.0, symbolName: item.1, colorHex: item.2, sortIndex: index))
             }
         }
-        if ((try? context.fetchCount(FetchDescriptor<PromptTemplate>())) ?? 0) == 0 {
-            let folder = PromptFolder(name: "Standard", colorHex: "#00674F", symbolName: "folder", sortIndex: 0)
-            context.insert(folder)
-            for item in starterTemplates {
-                let template = PromptTemplate(title: item.title, body: item.body, scope: .library, purpose: item.purpose)
-                template.categoryName = item.purpose.displayName
-                template.symbolName = item.purpose.symbolName
-                template.modelRecommendation = item.model
-                template.thinkingRecommendation = item.thinking
-                template.folder = folder
-                context.insert(template)
-                template.commitVersion(note: "Startvorlage")
-            }
-        }
+        // Since 0.3 the prompt library starts empty: it is the user's personal collection.
+        // The former starter templates can be added on demand (Prompts → Beispiele).
         if includeExampleAccounts, ((try? context.fetchCount(FetchDescriptor<SocialAccount>())) ?? 0) == 0 {
             let red = SocialAccount(displayName: "FrankfurtRed", username: "frankfurtred", platform: .tiktok,
                                     colorHex: "#E25A58", symbolName: "building.2", sortIndex: 0)
@@ -54,6 +42,38 @@ enum Seeder {
         }
         settings.seedVersion = currentSeedVersion
         settings.defaultTimeZoneID = TimeZone.current.identifier
+        try? context.save()
+    }
+
+    static let promptCleanupVersion = 1
+
+    /// 0.3: hides unchanged starter templates from the personal library (never deletes anything).
+    /// A template counts as unchanged when title and text still equal the shipped starter and it
+    /// has at most its initial version – anything the user edited or created stays visible.
+    static func markUnchangedSampleTemplates(context: ModelContext) {
+        let settings = AppSettings.current(in: context)
+        guard settings.promptLibraryCleanupVersion < promptCleanupVersion else { return }
+        let templates = (try? context.fetch(FetchDescriptor<PromptTemplate>())) ?? []
+        for template in templates {
+            guard let starter = starterTemplates.first(where: { $0.title == template.title }) else { continue }
+            let unchanged = template.body == starter.body && (template.versions ?? []).count <= 1 && template.currentVersion <= 1
+            if unchanged { template.isSample = true }
+        }
+        settings.promptLibraryCleanupVersion = promptCleanupVersion
+        try? context.save()
+    }
+
+    /// Adds the starter templates again (marked as examples) – user initiated only.
+    static func addSampleTemplates(context: ModelContext) {
+        let existing = Set(((try? context.fetch(FetchDescriptor<PromptTemplate>())) ?? []).map(\.title))
+        for item in starterTemplates where !existing.contains(item.title) {
+            let template = PromptTemplate(title: item.title, body: item.body, scope: .library, purpose: item.purpose)
+            template.categoryName = item.purpose.displayName
+            template.symbolName = item.purpose.symbolName
+            template.isSample = true
+            context.insert(template)
+            template.commitVersion(note: "Beispielvorlage")
+        }
         try? context.save()
     }
 

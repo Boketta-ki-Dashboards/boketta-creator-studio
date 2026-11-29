@@ -19,8 +19,11 @@ struct SettingsView: View {
                     NavigationLink { TaxonomyManagerView(kind: .status) } label: { Label("Produktionsstatus", systemImage: "rectangle.split.3x1") }
                     NavigationLink { ChecklistSettingsView(settings: settings) } label: { Label("Upload-Checkliste", systemImage: "checklist") }
                 }
+                Section("Verbindungen") {
+                    NavigationLink { ConnectionsSettingsView(settings: settings) } label: { Label("Verbindungen (TikTok, Cloud)", systemImage: "network") }
+                }
                 Section("Downloader & Medien") {
-                    NavigationLink { MediaServiceSettingsView(settings: settings) } label: { Label("Mac-Media-Service", systemImage: "laptopcomputer") }
+                    NavigationLink { MediaServiceSettingsView(settings: settings) } label: { Label("Mac-Media-Service (optional)", systemImage: "laptopcomputer") }
                     Toggle("Downloads automatisch in Fotos speichern", isOn: Binding(get: { settings.autoExportDownloadsToPhotos }, set: { settings.autoExportDownloadsToPhotos = $0 }))
                 }
                 Section("Plattform-APIs") {
@@ -315,7 +318,7 @@ struct MediaServiceSettingsView: View {
             Section {
                 Toggle("Mac-Service für Plattformlinks verwenden", isOn: $settings.preferMediaService)
             } footer: {
-                Text("Direkte Mediendateien lädt immer die native iOS-Engine. Plattformlinks (TikTok, Instagram, YouTube) können nur über den Mac-Service verarbeitet werden.")
+                Text("Direkte Mediendateien lädt immer die native iOS-Engine. Plattformlinks laufen bevorzugt über den Cloud-Media-Service; der Mac dient als Ausweichweg.")
             }
         }
         .navigationTitle("Mac-Media-Service")

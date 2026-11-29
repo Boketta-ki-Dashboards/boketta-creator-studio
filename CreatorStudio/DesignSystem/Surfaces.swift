@@ -72,6 +72,7 @@ extension View {
     func bokettaScreen() -> some View {
         self
             .scrollContentBackground(.hidden)
+            .scrollIndicators(.hidden)
             .background(BokettaBackground())
     }
 }

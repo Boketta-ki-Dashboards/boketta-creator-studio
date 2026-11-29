@@ -29,6 +29,8 @@ final class MediaAsset {
     var derivedFromID: UUID?
     var thumbnailRelativePath: String = ""
     var rightsNote: String = ""
+    /// Position inside the post (slideshow order). Schema V2.
+    var postSortIndex: Int = 0
 
     var account: SocialAccount?
     var post: ContentPost?

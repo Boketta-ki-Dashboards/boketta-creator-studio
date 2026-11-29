@@ -12,6 +12,7 @@ struct PlatformConnectionSection: View {
     @State private var message: String?
     @State private var errorText: String?
     @State private var working = false
+    @State private var allowUpload = false
 
     var body: some View {
         SectionCard("Offizielle Verbindung", symbol: "dot.radiowaves.left.and.right", subtitle: subtitle) {
@@ -87,16 +88,48 @@ struct PlatformConnectionSection: View {
 
     private var tiktok: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("TikTok Login Kit + Display API (Scopes user.info.basic, user.info.profile, user.info.stats, video.list). Die Anmeldung läuft über deinen privaten Mac-Media-Service, der das Client-Secret sicher verwahrt. Voraussetzung: TikTok-Developer-App mit freigeschalteten Scopes (Sandbox oder Review).")
-                .font(.footnote).foregroundStyle(Theme.sub)
+            let broker = PlatformAuthCoordinator.broker(context: context)
+            if let connection = account.connection, connection.isEnabled, account.connectionKind == .authenticated {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(connection.profileDisplayName.isEmpty ? "Mit TikTok verbunden" : "Verbunden als \(connection.profileDisplayName)",
+                          systemImage: "checkmark.seal.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.success)
+                    if !connection.profileUsername.isEmpty {
+                        Text("@\(connection.profileUsername)").font(.caption).foregroundStyle(Theme.sub)
+                    }
+                    ForEach(TikTokScope.allCases.filter { connection.hasScope($0) }, id: \.self) { scope in
+                        Label(scope.displayName, systemImage: "checkmark").font(.caption).foregroundStyle(Theme.sub)
+                    }
+                    if let refreshExpiry = connection.refreshTokenExpiresAt {
+                        Text("Anmeldung gültig bis \(refreshExpiry.formatted(date: .abbreviated, time: .omitted)) – wird bei jeder Aktualisierung verlängert.")
+                            .font(.caption2).foregroundStyle(Theme.micro)
+                    }
+                }
+            } else {
+                Text("Offizielle TikTok-Anmeldung (Login Kit + Display API). Danach lädt Creator Studio Profilbild, Follower, Likes, Videoanzahl und die Werte deiner öffentlichen Videos direkt von TikTok – ohne Mac.")
+                    .font(.footnote).foregroundStyle(Theme.sub)
+            }
+            if broker == nil {
+                NoticeBanner(text: "Noch kein Verbindungsdienst eingerichtet. Einmalig: Einstellungen → Verbindungen (Anleitung docs/TIKTOK_QUICKSTART.md).",
+                             symbol: "info.circle")
+            } else if broker?.kind == "mac" {
+                Text("Anmeldung läuft über den Mac-Media-Service (Fallback). Für Mac-unabhängige Nutzung den Cloud-Verbindungsdienst einrichten.")
+                    .font(.caption).foregroundStyle(Theme.warning)
+            }
+            Toggle("Videos als Entwurf an TikTok senden erlauben (video.upload)", isOn: $allowUpload)
+                .font(.footnote).tint(Theme.mint)
             Button {
                 Task { await connectTikTok() }
             } label: {
-                Label(working ? "Anmeldung läuft …" : "Mit TikTok anmelden", systemImage: "person.badge.key")
+                Label(working ? "Anmeldung läuft …" : (account.connectionKind == .authenticated ? "Erneut mit TikTok verbinden" : "Mit TikTok verbinden"),
+                      systemImage: "person.badge.key")
             }
             .buttonStyle(.boketta(.primary, compact: true))
-            .disabled(working)
+            .disabled(working || broker == nil)
+            Text("Tipp: TikTok zeigt eine frische Anmeldeseite. Melde dich dort mit genau dem Account an, der zu „\(account.displayName)“ gehört.")
+                .font(.caption2).foregroundStyle(Theme.micro)
         }
+        .onAppear { allowUpload = account.connection?.hasScope(.videoUpload) ?? false }
     }
 
     private func ensureConnection(_ platform: SocialPlatform) -> PlatformConnection {
@@ -126,15 +159,13 @@ struct PlatformConnectionSection: View {
     private func connectTikTok() async {
         working = true
         errorText = nil
-        let connection = ensureConnection(.tiktok)
+        if let existing = account.connection, existing.platform != .tiktok { disconnect(existing) }
         do {
-            try await PlatformAuthCoordinator.shared.connectTikTok(connection: connection, context: context)
+            let scopes = TikTokScope.statistics + (allowUpload ? [.videoUpload] : [])
+            try await PlatformAuthCoordinator.shared.connectTikTok(account: account, scopes: scopes, context: context)
             await test()
         } catch {
             errorText = error.localizedDescription
-            if !KeychainStore.has(connection.credentialKey) {
-                context.delete(connection)
-            }
         }
         working = false
     }
@@ -148,14 +179,19 @@ struct PlatformConnectionSection: View {
             Haptics.success()
         } catch {
             errorText = error.localizedDescription
-            account.connectionKind = .local
+            // A failed statistics request does not undo a successful TikTok login (tokens stay valid).
+            if account.platform != .tiktok { account.connectionKind = .local }
         }
         working = false
     }
 
     private func disconnect(_ connection: PlatformConnection) {
+        if connection.platform == .tiktok, let token = KeychainStore.get(connection.credentialKey),
+           let broker = PlatformAuthCoordinator.broker(context: context) {
+            Task { _ = try? await URLSession.shared.data(for: broker.client.revokeRequest(accessToken: token)) }
+        }
         KeychainStore.delete(connection.credentialKey)
-        KeychainStore.delete(connection.credentialKey + "-refresh")
+        KeychainStore.delete(connection.refreshCredentialKey)
         account.connection = nil
         context.delete(connection)
         account.connectionKind = .local
