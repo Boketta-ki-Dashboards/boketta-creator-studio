@@ -13,3 +13,11 @@ LocalMedia/
 Backups/
 __pycache__/
 .venv/
+
+# Personal signing config
+Configs/Local.xcconfig
+*.xcresult
+build/
+
+# Python
+.pytest_cache/

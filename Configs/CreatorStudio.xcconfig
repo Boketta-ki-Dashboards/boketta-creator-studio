@@ -1,0 +1,13 @@
+// Shared build configuration for Boketta Creator Studio.
+// Personal signing values belong in Configs/Local.xcconfig (git-ignored):
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   BUNDLE_ID_PREFIX = com.yourname
+//
+// See docs/INSTALLATION.md.
+
+BUNDLE_ID_PREFIX = de.boketta
+PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).creatorstudio
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
