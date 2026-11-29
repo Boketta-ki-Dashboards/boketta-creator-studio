@@ -195,8 +195,9 @@ enum VideoStabilizer {
                 let request = VNTranslationalImageRegistrationRequest(targetedCGImage: current, options: [:])
                 try VNImageRequestHandler(cgImage: previous, options: [:]).perform([request])
                 let t = (request.results?.first as? VNImageTranslationAlignmentObservation)?.alignmentTransform ?? .identity
-                // Back to full-resolution pixels.
-                deltas.append(MotionVector(dx: Double(t.tx) / scale, dy: Double(t.ty) / scale))
+                // The transform aligns the current (floating) frame onto the previous (reference) frame, i.e. it is the
+                // negated content motion. Store the content motion in full-resolution pixels.
+                deltas.append(MotionVector(dx: -Double(t.tx) / scale, dy: -Double(t.ty) / scale))
             }
             times.append(time)
             previous = current
