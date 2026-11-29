@@ -131,9 +131,16 @@ final class Version04Tests: XCTestCase {
                 }
             }
         }.cgImage!
-        let shake: [CGPoint] = (0..<60).map { i in CGPoint(x: (i % 2 == 0 ? 10 : -10) + Double(i) * 0.5, y: i % 3 == 0 ? 8 : -6) }
+        var shake: [CGPoint] = []
+        for i in 0..<60 {
+            let jitterX: Double = i % 2 == 0 ? 10 : -10
+            let jitterY: Double = i % 3 == 0 ? 8 : -6
+            shake.append(CGPoint(x: jitterX + Double(i) * 0.5, y: jitterY))
+        }
+        let offsets = shake
         let source = try await writeVideo(name: "shaky.mp4", width: 320, height: 240, frames: 60) { frame, context in
-            context.draw(texture, in: CGRect(x: -80 + shake[frame].x, y: -60 + shake[frame].y, width: textureSize.width, height: textureSize.height))
+            let origin = CGPoint(x: offsets[frame].x - 80, y: offsets[frame].y - 60)
+            context.draw(texture, in: CGRect(origin: origin, size: textureSize))
         }
         let before = try await VideoStabilizer.analyze(source) { _ in }
         XCTAssertGreaterThan(before.jitter, 5, "the synthetic clip must be shaky")

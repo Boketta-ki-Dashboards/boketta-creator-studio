@@ -125,7 +125,7 @@ jobs:
             xcrun simctl install "$udid" "$APP"
             for appearance in light dark; do
               xcrun simctl ui "$udid" appearance "$appearance"
-              for module in dashboard calendar posts kanban series prompts analytics downloader mediaLibrary videoTools accounts settings; do
+              for module in dashboard calendar posts kanban series prompts analytics downloader mediaLibrary videoTools accounts settings editor newpost upload; do
                 xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
                 xcrun simctl launch "$udid" "$BUNDLE" -CreatorStudioDemoData YES -CreatorStudioOpenModule "$module" > /dev/null
                 sleep 6

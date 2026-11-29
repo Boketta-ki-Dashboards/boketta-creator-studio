@@ -63,6 +63,7 @@ final class AppServices {
         if Self.isDemoMode {
             DemoData.seed(context)
             if let module = DemoData.initialModule { router.open(module) }
+            DemoData.openRequestedSheet(router: router, context: context)
         }
         #endif
         Seeder.seedIfNeeded(context: context)

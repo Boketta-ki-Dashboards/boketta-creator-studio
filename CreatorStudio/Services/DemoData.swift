@@ -19,6 +19,24 @@ enum DemoData {
         return AppModule(rawValue: raw)
     }
 
+    /// Screenshot runs for sheets: "editor", "newpost", "upload".
+    static var requestedSheet: String? {
+        guard isRequested, initialModule == nil else { return nil }
+        return UserDefaults.standard.string(forKey: "CreatorStudioOpenModule")
+    }
+
+    static func openRequestedSheet(router: AppRouter, context: ModelContext) {
+        guard let sheet = requestedSheet else { return }
+        let posts = ((try? context.fetch(FetchDescriptor<ContentPost>())) ?? []).sorted { $0.title < $1.title }
+        let featured = posts.first { !$0.masterPrompt.isEmpty } ?? posts.first
+        switch sheet {
+        case "editor": if let featured { router.sheet = .postEditor(featured.id) }
+        case "upload": if let featured { router.sheet = .uploadAssistant(featured.id) }
+        case "newpost": router.sheet = .newPost(date: Date(), accountID: nil)
+        default: break
+        }
+    }
+
     static func seed(_ context: ModelContext) {
         Seeder.seedIfNeeded(context: context, includeExampleAccounts: false)
         let formats = (try? context.fetch(FetchDescriptor<ContentFormat>(sortBy: [SortDescriptor(\.sortIndex)]))) ?? []
@@ -76,6 +94,12 @@ enum DemoData {
                 context.insert(metric)
             }
             if index == 4 { post.series = series; post.episodeNumber = 3 }
+            if index == 3 {
+                post.masterPrompt = "DEMO-Masterprompt: Erstelle eine Slideshow mit 8 Bildern über den Wochenmarkt – Stil hell, freundlich, kurze Texte pro Slide."
+                post.caption = "DEMO: Samstags auf dem Wochenmarkt 🍎 Was kaufst du zuerst? #wochenmarkt #frankfurt #demo"
+                post.aiDisclosure = .partlyAI
+                post.publishPreferences = PublishPreferences(allowComments: true, visibility: .everyone)
+            }
         }
         for title in ["Drohnenflug am Fluss (Genehmigung prüfen)", "Interview mit Marktstand", "Vorher/Nachher Baustelle"] {
             let idea = ContentIdea(title: title)
