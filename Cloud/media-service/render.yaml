@@ -1,0 +1,18 @@
+# Render Blueprint for the Creator Studio Media Service (free plan).
+# In Render: New → Blueprint → this repository → Blueprint path: Cloud/media-service/render.yaml
+# Free instances sleep after 15 minutes without traffic; the first request then takes ~1 minute.
+services:
+  - type: web
+    name: creatorstudio-media
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: Backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: MEDIA_SERVICE_MODE
+        value: cloud
+      - key: MEDIA_SERVICE_TOKEN
+        generateValue: true   # Render creates a long random value – copy it into the app once.

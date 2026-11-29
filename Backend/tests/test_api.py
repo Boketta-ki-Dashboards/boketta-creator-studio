@@ -70,6 +70,13 @@ def test_requires_token(client):
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
     assert "tiktok" in response.json()["supported_platforms"]
+    assert response.json()["mode"] == "local"
+
+
+def test_public_liveness_probe_reveals_nothing(client):
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
 
 
 def test_analyze_rejects_disallowed_urls_without_fetching(client):

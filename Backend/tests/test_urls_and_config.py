@@ -56,3 +56,32 @@ def test_config_validation():
         Settings(token=TOKEN, host="192.168.1.20").validate()
     Settings(token=TOKEN, host="192.168.1.20", allow_lan=True).validate()
     Settings(token=TOKEN, host="100.101.102.103", allow_lan=True).validate()
+
+
+def test_cloud_mode_allows_container_bind_but_needs_long_token():
+    long_token = "c" * 48
+    Settings(token=long_token, mode="cloud", host="0.0.0.0").validate()
+    with pytest.raises(ConfigError):
+        Settings(token="c" * 35, mode="cloud", host="0.0.0.0").validate()
+    with pytest.raises(ConfigError):
+        Settings(token=long_token, mode="internet").validate()
+    # Local mode keeps refusing all-interface binds.
+    with pytest.raises(ConfigError):
+        Settings(token=long_token, mode="local", host="0.0.0.0").validate()
+
+
+def test_load_settings_cloud_defaults(monkeypatch, tmp_path):
+    from media_service.config import load_settings
+
+    monkeypatch.setenv("MEDIA_SERVICE_MODE", "cloud")
+    monkeypatch.setenv("MEDIA_SERVICE_TOKEN", "d" * 48)
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.delenv("MEDIA_SERVICE_HOST", raising=False)
+    monkeypatch.delenv("MEDIA_SERVICE_MAX_FILESIZE_MB", raising=False)
+    monkeypatch.delenv("MEDIA_SERVICE_MAX_CONCURRENT_JOBS", raising=False)
+    settings = load_settings(env_file=tmp_path / "missing.env")
+    assert settings.is_cloud
+    assert settings.host == "0.0.0.0"
+    assert settings.port == 10000
+    assert settings.max_concurrent_jobs == 1
+    assert settings.max_filesize_bytes == 500 * 1024 * 1024

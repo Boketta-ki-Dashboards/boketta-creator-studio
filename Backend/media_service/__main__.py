@@ -18,8 +18,10 @@ def main() -> int:
 
     settings.work_dir.mkdir(parents=True, exist_ok=True)
     app = create_app(settings)
-    print(f"Creator Studio Media Service auf http://{settings.host}:{settings.port} (Arbeitsordner: {settings.work_dir})")
-    uvicorn.run(app, host=settings.host, port=settings.port, log_level="info", access_log=False, server_header=False)
+    print(f"Creator Studio Media Service ({settings.mode}) auf http://{settings.host}:{settings.port} (Arbeitsordner: {settings.work_dir})")
+    # Behind a hosting proxy the client address comes from X-Forwarded-For.
+    uvicorn.run(app, host=settings.host, port=settings.port, log_level="info", access_log=False, server_header=False,
+                proxy_headers=settings.is_cloud, forwarded_allow_ips="*" if settings.is_cloud else None)
     return 0
 
 

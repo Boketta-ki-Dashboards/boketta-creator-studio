@@ -87,11 +87,17 @@ def create_app(settings: Settings, extractor: Callable[[str], dict[str, Any]] | 
             raise HTTPException(status_code=404, detail="Auftrag nicht gefunden.")
         return job
 
+    @app.get("/healthz")
+    def healthz() -> dict[str, Any]:
+        # Unauthenticated liveness probe for hosting platforms – reveals no details.
+        return {"ok": True}
+
     @app.get("/v1/health", dependencies=[Depends(authenticate)])
     def health() -> dict[str, Any]:
         versions = engine.tool_versions()
-        return {"status": "ok", "version": VERSION, **versions, "supported_platforms": sorted(urls.PLATFORM_HOSTS),
-                "active_jobs": manager.active_count()}
+        return {"status": "ok", "version": VERSION, "mode": settings.mode, **versions,
+                "supported_platforms": sorted(urls.PLATFORM_HOSTS), "active_jobs": manager.active_count(),
+                "max_filesize_mb": settings.max_filesize_bytes // (1024 * 1024)}
 
     @app.post("/v1/analyze", dependencies=[Depends(authenticate)])
     def analyze(body: AnalyzeRequest) -> dict[str, Any]:
