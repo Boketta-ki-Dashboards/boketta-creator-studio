@@ -21,7 +21,7 @@ final class Version04Tests: XCTestCase {
 
     /// Writes an H.264 video; `draw` fills the BGRA buffer of every frame.
     func writeVideo(name: String, width: Int, height: Int, frames: Int, fps: Int = 30,
-                    draw: (Int, CGContext) -> Void) async throws -> URL {
+                    draw: @escaping (Int, CGContext) -> Void) async throws -> URL {
         let url = root.appendingPathComponent(name)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [

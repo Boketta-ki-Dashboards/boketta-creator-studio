@@ -15,6 +15,14 @@ Analyse, Warteschlange und Verlauf angezeigt. Ist der Mac aus oder nicht erreich
 Die App verlangt dafür je Plattform-Download eine Rechtegrundlage und speichert sie am Medium. Es werden keine Zugangsbeschränkungen,
 DRM oder deaktivierte Download-Freigaben umgangen; der Service nutzt keine Cookies oder Logins.
 
+## Seit 0.3: Cloud zuerst, Mac als Ausweichweg
+
+Plattformlinks (TikTok, Instagram, YouTube) laufen bevorzugt über den **Cloud-Media-Service** (gleicher Code als
+Container, siehe [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md)) – dann muss der Mac nicht eingeschaltet sein. Ist kein
+Cloud-Dienst eingerichtet oder nicht erreichbar, nutzt die App den Mac-Media-Service. Eine Ablehnung durch die
+Plattform (Login-Pflicht, Bot-Prüfung, DRM) wird nicht „weitergereicht“ – sie gilt überall gleich und wird angezeigt.
+Link-Vorschauen (Titel, Autor, Vorschaubild) kommen für TikTok und YouTube über die offiziellen oEmbed-Schnittstellen.
+
 ## Mac-Media-Service in 5 Minuten
 
 Voraussetzungen: macOS auf Apple Silicon (z. B. MacBook Pro M1), Homebrew, optional Tailscale.

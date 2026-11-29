@@ -2,14 +2,14 @@
 
 Creator Studio ist ohne jede API vollständig nutzbar (manuelle Werte, CSV-Import). Offizielle Schnittstellen sind optional
 und liefern Werte **mit Quelle und Zeitpunkt**. Es gibt keine inoffiziellen Scraper und keine gefälschten Verbindungen.
-Zugangsdaten liegen ausschließlich im iOS-Schlüsselbund bzw. (TikTok-Client-Secret) in `Backend/.env` auf deinem Mac –
+Zugangsdaten liegen ausschließlich im iOS-Schlüsselbund bzw. (TikTok-Client-Secret) im eigenen Cloudflare-Worker (oder optional in `Backend/.env` auf dem Mac) –
 nie im App-Bundle, nie im Repository, nie in Backups.
 
 | Plattform | Schnittstelle | Was geliefert wird | Voraussetzung | Status |
 | --- | --- | --- | --- | --- |
 | YouTube | YouTube Data API v3 (`channels.list` mit `forHandle`/`id`, `playlistItems.list`, `videos.list`) | Abonnenten (gerundet, ggf. verborgen), Gesamtaufrufe, Videoanzahl, Views/Likes/Kommentare der letzten 25 Uploads | Kostenloser API-Key (Google Cloud) | Implementiert; Parser getestet; Live-Abruf nicht in CI getestet (Key nötig) |
 | Instagram | Instagram API mit Instagram-Login (`graph.instagram.com/v26.0/me`, `/me/media`) | Follower, Following, Beitragsanzahl, Likes/Kommentare je Beitrag | Professional-Account, Meta-App, Zugriffstoken | Implementiert; Parser getestet; Live-Abruf: externe Einrichtung erforderlich |
-| TikTok | Login Kit v2 + Display API (`/v2/user/info/`, `/v2/video/list/`) | Follower, Following, erhaltene Likes, Videoanzahl, Views/Likes/Kommentare/Shares je Video | TikTok-Developer-App mit Scopes `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list` (Sandbox oder freigegeben) + Mac-Media-Service mit https-Redirect | Implementiert (App + Service, OAuth gemockt getestet); Plattformfreigabe erforderlich |
+| TikTok | Login Kit for Web + Display API (`/v2/user/info/`, `/v2/video/list/`) | Profilbild, Name, Bio, Follower, Following, erhaltene Likes, Videoanzahl, Views/Likes/Kommentare/Shares je Video, `is_aigc` | TikTok-Developer-App (Sandbox reicht für eigene Accounts) + Boketta-Connect-Worker (kostenlos, ohne Mac) | Implementiert; Worker in CI getestet, echte Anmeldung = manueller Abnahmetest |
 
 Hinweis: Eine Summe „erhaltene Likes“ liefern YouTube und Instagram nicht über die API – die App zeigt dann „nicht verfügbar“.
 
@@ -36,22 +36,16 @@ Hinweis: Eine Summe „erhaltene Likes“ liefern YouTube und Instagram nicht ü
 
 ## TikTok (Login Kit + Display API)
 
-TikTok verlangt für den Token-Tausch das Client-Secret; es darf nicht in die App. Deshalb läuft die Anmeldung über deinen
-privaten Mac-Media-Service (siehe `DOWNLOADER_SETUP.md`).
+Komplette Schritt-für-Schritt-Anleitung: **[TIKTOK_QUICKSTART.md](TIKTOK_QUICKSTART.md)**.
 
-1. https://developers.tiktok.com → App anlegen → Produkte **Login Kit** und **Display API** hinzufügen.
-2. Scopes: `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`.
-3. Redirect-URI (https, exakt): `https://<dein-mac>.<tailnet>.ts.net/v1/oauth/tiktok/callback`
-   – erzeugt mit `tailscale serve --https=443 http://127.0.0.1:8787` auf dem Mac.
-4. Zum Testen ohne Review: **Sandbox** aktivieren und deinen TikTok-Account als Zielnutzer eintragen.
-   Für den Dauerbetrieb: App zur Prüfung einreichen.
-5. `Backend/.env`: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI` setzen, Service neu starten.
-6. App: Account (Plattform TikTok) → „Offizielle Verbindung“ → „Mit TikTok anmelden“. Nach der Anmeldung leitet der Mac auf
-   `creatorstudio://oauth/tiktok?handoff=…` zurück; die App holt die Tokens einmalig ab und speichert sie im Schlüsselbund.
-7. Access-Tokens laufen nach 24 h ab; die App erneuert sie automatisch über `/v1/oauth/tiktok/refresh` (Mac muss erreichbar sein).
+Kurz: TikTok verlangt für den Token-Tausch das Client-Secret. Es liegt im kostenlosen **Boketta-Connect-Worker**
+(`Cloud/connect-worker`, Cloudflare). Die App öffnet die offizielle TikTok-Anmeldung, der Worker tauscht den Code und
+übergibt die Tokens einmalig (120 s) an die App; danach fragt die App TikTok direkt ab und erneuert Tokens über den
+Worker (Access-Token ~2 h, Refresh-Token 180 Tage, wird jedes Mal ersetzt). Der Mac-Media-Service bietet dieselbe API
+und dient nur noch als Ausweichweg (`TIKTOK_REDIRECT_URI=https://<mac>/v1/oauth/tiktok/callback` in `Backend/.env`).
 
-Ablauf des PKCE-Verfahrens: `code_challenge` = hex(SHA-256(`code_verifier`)), `code_challenge_method=S256`,
-Token-Endpunkt `POST https://open.tiktokapis.com/v2/oauth/token/` (form-urlencoded).
+Scopes: `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`; optional `video.upload` für
+„Als Entwurf an TikTok senden“ (siehe `TIKTOK_SHARE_KIT.md` – Einschränkungen der Content Posting API beachten).
 
 ## Automatische Aktualisierung
 
