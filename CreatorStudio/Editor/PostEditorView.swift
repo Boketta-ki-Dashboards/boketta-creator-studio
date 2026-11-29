@@ -15,6 +15,8 @@ struct PostEditorSheet: View {
                            initialDate: initialDate, accountID: accountID, presentedAsSheet: true)
                 .appDestinations()
         }
+        // iPad: a page-sized sheet instead of the small form sheet, so prompt, media grid and caption have room.
+        .presentationSizing(.page)
     }
 }
 
@@ -246,35 +248,58 @@ private struct EditorHeaderCard: View {
             }
             .bokettaField()
 
-            HStack(spacing: 8) {
-                Button {
-                    Haptics.selection()
-                    withAnimation(.snappy) { model.hasSchedule.toggle() }
-                } label: {
-                    Chip(title: model.hasSchedule ? "Geplant" : "Ohne Termin", symbol: model.hasSchedule ? "calendar.badge.clock" : "calendar",
-                         isSelected: model.hasSchedule)
+            // One row when everything fits (iPad, short status names); otherwise the status moves to its own row
+            // instead of truncating the chips ("Gepl…", "I…" on narrow iPhones).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    scheduleControls
+                    Spacer(minLength: 0)
+                    statusMenu
                 }
-                .buttonStyle(.plain)
-                if model.hasSchedule {
-                    DatePicker("Uploadtermin", selection: $model.scheduledAt, displayedComponents: [.date, .hourAndMinute])
-                        .labelsHidden()
-                        .datePickerStyle(.compact)
-                }
-                Spacer(minLength: 0)
-                Menu {
-                    Picker("Produktionsstatus", selection: $model.statusID) {
-                        Text("Ohne Status").tag(UUID?.none)
-                        ForEach(statuses) { status in
-                            Label(status.name, systemImage: status.symbolName).tag(Optional(status.id))
-                        }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        scheduleControls
+                        Spacer(minLength: 0)
                     }
-                } label: {
-                    let status = statuses.first { $0.id == model.statusID }
-                    Chip(title: status?.name ?? "Status", symbol: status?.symbolName ?? "circle.dashed", colorHex: status?.colorHex)
+                    statusMenu
                 }
             }
         }
         .glassCard()
+    }
+
+    @ViewBuilder private var scheduleControls: some View {
+        Button {
+            Haptics.selection()
+            withAnimation(.snappy) { model.hasSchedule.toggle() }
+        } label: {
+            Chip(title: model.hasSchedule ? "Geplant" : "Ohne Termin", symbol: model.hasSchedule ? "calendar.badge.clock" : "calendar",
+                 isSelected: model.hasSchedule)
+                .fixedSize()
+        }
+        .buttonStyle(.plain)
+        if model.hasSchedule {
+            DatePicker("Uploadtermin", selection: $model.scheduledAt, displayedComponents: [.date, .hourAndMinute])
+                .labelsHidden()
+                .datePickerStyle(.compact)
+                .fixedSize()
+        }
+    }
+
+    private var statusMenu: some View {
+        Menu {
+            Picker("Produktionsstatus", selection: $model.statusID) {
+                Text("Ohne Status").tag(UUID?.none)
+                ForEach(statuses) { status in
+                    Label(status.name, systemImage: status.symbolName).tag(Optional(status.id))
+                }
+            }
+        } label: {
+            let status = statuses.first { $0.id == model.statusID }
+            Chip(title: status?.name ?? "Status", symbol: status?.symbolName ?? "circle.dashed", colorHex: status?.colorHex)
+                .fixedSize()
+        }
+        .accessibilityLabel("Produktionsstatus")
     }
 }
 

@@ -231,6 +231,7 @@ struct AppSheetView: View {
         case .uploadAssistant(let id):
             ModelLookup(id: id, type: ContentPost.self) { post in
                 UploadAssistantView(post: post)
+                    .presentationSizing(.page)
             }
         case .postEditor(let id):
             ModelLookup(id: id, type: ContentPost.self) { post in

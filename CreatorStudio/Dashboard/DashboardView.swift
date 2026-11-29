@@ -132,7 +132,7 @@ struct DashboardView: View {
                 quickButton("Downloader", "arrow.down.circle") { router.openDownloader(with: nil) }
                 quickButton("Prompts", "text.quote") { router.open(.prompts) }
                 quickButton("Kalender", "calendar") { router.open(.calendar) }
-                quickButton("Statistik erfassen", "chart.line.uptrend.xyaxis") { router.open(.analytics) }
+                quickButton("Statistiken", "chart.line.uptrend.xyaxis") { router.open(.analytics) }
             }
         }
     }

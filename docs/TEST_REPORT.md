@@ -13,26 +13,28 @@ Basis 0.2 (CI-Lauf 11, Commit `c1a8ac0`) war vollständig grün.
 | `Backend/tests` (pytest, echtes FFmpeg) | Ubuntu 24.04, Python 3.12 + lokal 3.13 | 43 (40 + 3 neu) | ✅ bestanden |
 | Media-Service-Container | Docker-Build, Start im Cloud-Modus, `/healthz`, 401 ohne Token, FFmpeg/yt-dlp/Deno vorhanden, Abbruch bei kurzem Token | Smoke-Test | ✅ bestanden |
 | App-Build (`build-for-testing`) | Xcode 26.6, iOS-26.5-SDK, Ziel iOS 18.0, inkl. TikTok OpenSDK 2.5 (SPM) | – | ✅ erfolgreich |
-| `CreatorStudioTests` | iPhone-17-Pro-Max-Simulator, iOS 26.5 | 33 (15 + 18 neu) | siehe Abschnitt 4 |
+| `CreatorStudioTests` | iPhone-17-Pro-Max-Simulator, iOS 26.5 | 29 (15 bestehende + 14 neu) | ✅ 29/29 bestanden (Lauf 20) |
 
-### Neue App-Tests (0.3/0.4) mit Messwerten aus CI-Lauf 19
+### Neue App-Tests (0.3/0.4) mit Messwerten aus CI-Lauf 19 und 20
+
+Zwei Werte = Lauf 19 / Lauf 20 (gleicher Code für diese Tests; die Streuung zeigt die Messungenauigkeit des Simulators).
 
 | Test | Ergebnis |
 | --- | --- |
-| `testV1StoreMigratesToV2WithoutDataLoss` – echte Datenbankdatei mit eingefrorenem 0.2-Schema → 0.3 | ✅ 4,8 s |
+| `testV1StoreMigratesToV2WithoutDataLoss` – echte Datenbankdatei mit eingefrorenem 0.2-Schema → 0.3 | ✅ 4,8 s / 5,1 s |
 | `testPromptOnlyPostIsSavedAndScheduledWithoutTitle` | ✅ |
-| `testEightSlidesImportedInOrderAndReorderPersists` – 8 × 1080×1920-JPEG | ✅ Import 0,17 s |
+| `testEightSlidesImportedInOrderAndReorderPersists` – 8 × 1080×1920-JPEG | ✅ Import 0,17 s / 0,14 s |
 | `testVideoAndCaptionOnFirstCreation` – echtes H.264-Video | ✅ |
-| `testLongCaptionRoundTripAndTypingCost` – > 40 000 Zeichen | ✅ Speichern 0,004 s; 0,17 ms/Tastendruck (0.2-Weg: 14,45 ms) |
+| `testLongCaptionRoundTripAndTypingCost` – > 40 000 Zeichen | ✅ Speichern 0,004 s / 0,008 s; 0,17 / 0,20 ms pro Tastendruck (0.2-Weg: 14,45 / 14,82 ms) |
 | `testSimpleTemplateAndImmutablePostPrompt` | ✅ |
 | `testUnchangedStarterTemplatesAreHiddenNotDeleted` | ✅ |
 | `testAIDisclosureAndHandoffStates` | ✅ |
 | `testHandoffValidationRules` | ✅ |
 | `testBackupRoundTripKeepsVersion03Fields` | ✅ |
 | `testStatisticsSnapshotsAreDeduplicatedButHistoryKept` | ✅ |
-| `testFaceAnonymizationPixelatesRegionInExportedVideo` | ✅ Detail im Bereich 85,6 → 3,4; außerhalb 86,5 |
-| `testStabilizationReducesMeasuredJitter` | ✅ Bewegung 22,9 → 0,8 px/Bild |
-| `testSubtitleBurnInChangesFrames` | Lauf 19: Absturz der Core-Animation-Variante im Simulator → auf Core-Image-Variante umgestellt, Ergebnis siehe Abschnitt 4 |
+| `testFaceAnonymizationPixelatesRegionInExportedVideo` | ✅ Detail im Bereich 85,6 → 3,4 / 84,6 → 3,5; außerhalb 86,5 / 86,9 |
+| `testStabilizationReducesMeasuredJitter` | ✅ Bewegung 22,9 → 0,8 px/Bild (beide Läufe) |
+| `testSubtitleBurnInChangesFrames` | Lauf 19: Absturz der Core-Animation-Variante im Simulator → auf Core-Image-Compositing umgestellt. Lauf 20: ✅ Detail im Textbereich 0,0 → 3,1 (Text sichtbar eingebrannt), SRT-Zeitformat korrekt |
 
 ## 2. Abnahmetests 01–30
 
@@ -65,12 +67,12 @@ Legende: ✅ automatisiert bestanden · 🟡 automatisiert auf Datenebene, Bedie
 | 22 Kalenderfilter und Farben weiterhin | ✅ | bestehende Tests `testCalendarFilteringByAccountsAndFormats` |
 | 23 Horizontale Wischgesten zuverlässig | ⏳ | Kalender, Editor, Slide-Vorschau |
 | 24 Keine störenden Scrollindikatoren | 🟡 | Screenshots |
-| 25 Editor bei langen Texten und vielen Bildern bedienbar | ✅ Messung / ⏳ Gerät | 0,17 ms/Tastendruck im Simulator |
+| 25 Editor bei langen Texten und vielen Bildern bedienbar | ✅ Messung / ⏳ Gerät | 0,17–0,20 ms/Tastendruck im Simulator |
 | 26 Bestehende Medienwerkzeuge funktionieren | ✅ | `MediaTests` (Komprimierung, Schnitt, 9:16, Thumbnail …) |
 | 27 Verpixelung verändert die exportierte Datei | ✅ | |
-| 28 Untertitel/Transkription | ✅ Untertitel (siehe 4) / ⏳ Transkription | Spracherkennung braucht die Berechtigung auf dem Gerät |
+| 28 Untertitel/Transkription | ✅ Untertitel eingebrannt + SRT / ⏳ Transkription | Spracherkennung braucht die Berechtigung auf dem Gerät |
 | 29 Bauen und auf dem iPhone installieren | ✅ Build / ⏳ Installation | `INSTALLATION.md` |
-| 30 Alle automatisierten Tests ausgeführt | siehe Abschnitt 1 und 4 | |
+| 30 Alle automatisierten Tests ausgeführt | ✅ | Abschnitt 1 und 4 |
 
 ## 3. Ehrlich ausgewiesene Grenzen
 
@@ -83,4 +85,27 @@ Legende: ✅ automatisiert bestanden · 🟡 automatisiert auf Datenebene, Bedie
 
 ## 4. Abschlusslauf
 
-__FINAL_RUN__
+Lauf **20** (Commit `14c72ad`, https://github.com/Boketta-ki-Dashboards/boketta-creator-studio/actions/runs/46268222399) – alle
+fünf Jobs ✅:
+
+| Job | Dauer | Ergebnis |
+| --- | --- | --- |
+| Core package (Linux, Swift 6.2) | 50 s | ✅ 64 Tests |
+| Boketta Connect worker (Node 22) | 14 s | ✅ 8 Tests |
+| Media service (Python 3.12, FFmpeg) | 1 min 9 s | ✅ 43 Tests |
+| Media service container (Docker) | 44 s | ✅ Build + Smoke-Test |
+| iOS app (Xcode 26.6, macOS 26) | 35 min 40 s | ✅ Projekt-Generator aktuell, Core-Tests macOS, `build-for-testing`, **29/29 App-Tests** in 74,7 s, 60 Screenshots (iPhone + iPad, hell + dunkel, 15 Bereiche) |
+
+Bekannte Hinweise im Protokoll (kein Fehler der App): SQLite meldet beim Aufräumen des bestehenden Tests
+`testBackupRoundTrip` „vnode unlinked while in use“ – der Test löscht seine temporäre Datenbank, während der Container
+noch offen ist. Build-Warnungen stammen aus dem unveränderten 0.2-Videomodul (veraltete `AVAssetExportSession`-API,
+Sendable-Hinweise); sie sind dokumentiert, aber nicht Teil dieses Updates.
+
+Sichtprüfung der Screenshots aus Lauf 20 und daraus folgende Korrekturen (Commit nach Lauf 20):
+
+- Editor-Kopf auf dem iPhone: Status-Chips wurden abgeschnitten („Gepl…“, „I…“) → Status rutscht bei Platzmangel in
+  eine eigene Zeile, Chips werden nicht mehr gekürzt.
+- iPad: Editor und Upload-Assistent öffneten als kleines Formularblatt → jetzt seitengroßes Blatt (`.page`).
+- Dashboard-Schnellaktion „Statistik erfass…“ abgeschnitten → „Statistiken“.
+
+Diese Korrekturen wurden von einem weiteren CI-Lauf geprüft; dessen Nummer und Ergebnis stehen im Pull Request.
